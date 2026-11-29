@@ -7,20 +7,20 @@
     <link rel="icon" type="image/svg+xml" href="jml-store-icon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Auth & RBAC Controller (TF16DCF) -->
     <script src="../shared/js/auth.js"></script>
-    <link rel="stylesheet" href="../shared/css/koi-lotus-theme.css">
+    <link rel="stylesheet" href="../shared/css/jml-theme.css">
 <script>
 tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    fontFamily: { sans: ['Be Vietnam Pro', 'sans-serif'] },
                     colors: {
-                        primary: { 50: '#edf3e7', 100: '#dce8d2', 500: '#39522a', 600: '#2c4120' },
-                        seller: { 50: '#fdf0ee', 100: '#fae0dc', 500: '#d42b24', 600: '#a61e18' }
+                        primary: { 50: '#eff6ff', 100: '#dbeafe', 500: '#0a55ab', 600: '#073f88' },
+                        seller: { 50: '#fff1f2', 100: '#ffe4e6', 500: '#ff4267', 600: '#e11d48' }
                     }
                 }
             }
@@ -29,12 +29,12 @@ tailwind.config = {
 </script>
     <style>
         .nav-item.active {
-            background: linear-gradient(90deg, #fdf0ee 0%, #fbf4dc 100%);
-            color: #b4221b;
+            background: linear-gradient(90deg, #fff1f2 0%, #fffbeb 100%);
+            color: #e11d48;
             font-weight: 700;
         }
     </style>
-    <script src="../shared/js/koi-banner-ambient.js" defer></script>
+    <script src="../shared/js/jml-banner-ambient.js" defer></script>
   </head>
 <body data-theme-role="seller" class="bg-slate-50 text-slate-900 font-sans antialiased flex h-screen overflow-hidden">
 
@@ -482,7 +482,7 @@ tailwind.config = {
                 <form id="sellerLoginForm" onsubmit="handleSellerLoginSubmit(event)" class="space-y-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Tên đăng nhập / Số điện thoại Shop *</label>
-                        <input id="sellerLoginUser" type="text" required placeholder="VD: shop_tech hoặc 0908123456" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <input id="sellerLoginUser" type="text" required placeholder="Nhập tên đăng nhập, email hoặc số điện thoại" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
                     </div>
 
                     <div>
@@ -585,12 +585,9 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
         }
 
         function openSellerAuthModal(mode = 'login') {
-            const modal = document.getElementById('sellerAuthModal');
-            if (modal) {
-                modal.classList.remove('hidden');
-                switchSellerAuthMode(mode);
-                if (window.lucide) lucide.createIcons();
-            }
+            window.location.href = mode === 'register'
+                ? '../auth/index.html?tab=register'
+                : '../auth/index.html';
         }
 
         function closeSellerAuthModal() {
@@ -1038,10 +1035,12 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                 shop_key: shopKey,
                 name: document.getElementById('profileShopName').value.trim(),
                 badge: document.getElementById('profileShopBadge').value,
+                owner_name: (currentSellerUser && currentSellerUser.full_name) || '',
+                phone: (currentSellerUser && currentSellerUser.phone) || '',
                 address: document.getElementById('profileShopMeta').value.trim()
             };
             try {
-                const res = await fetch(`${API_BASE_URL}/api/seller/shop`, {
+                const res = await fetch(`${API_BASE_URL}/api/seller/profile`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)

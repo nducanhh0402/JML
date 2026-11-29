@@ -149,7 +149,7 @@ def create_payment_url(payload: VNPayCreateUrlRequest, request: Request):
 
 
 @router.get("/vnpay-return")
-@router.get("/vnpay_return")
+@router.get("/vnpay_return", include_in_schema=False)
 def vnpay_return_callback(request: Request):
     """
     Xử lý kết quả trả về từ Cổng thanh toán VNPay (Customer Return URL):
@@ -179,17 +179,14 @@ def vnpay_return_callback(request: Request):
     if not is_valid_hash:
         error_msg = "Chữ ký số không hợp lệ (Sai mã checksum bảo mật HMAC-SHA512)!"
         if "text/html" in request.headers.get("accept", ""):
-            return HTMLResponse(
-                content=render_payment_result_html(
-                    is_success=False,
-                    title="Thanh toán thất bại",
-                    message=error_msg,
-                    order_key=order_key,
-                    transaction_no=transaction_no,
-                    amount=amount,
-                    bank_code=bank_code
-                ),
-                status_code=400
+            import urllib.parse
+            from fastapi.responses import RedirectResponse
+            q_copy = dict(query_params)
+            q_copy["vnp_ResponseCode"] = "97"
+            q_copy["error_detail"] = error_msg
+            return RedirectResponse(
+                url=f"/frontend/user/payment-result.html?{urllib.parse.urlencode(q_copy)}",
+                status_code=303
             )
         return JSONResponse(
             status_code=400,
@@ -277,16 +274,11 @@ def vnpay_return_callback(request: Request):
         conn.close()
 
     if "text/html" in request.headers.get("accept", ""):
-        return HTMLResponse(
-            content=render_payment_result_html(
-                is_success=is_success,
-                title="Thanh toán thành công" if is_success else "Thanh toán thất bại",
-                message=response_desc,
-                order_key=order_key,
-                transaction_no=transaction_no,
-                amount=amount,
-                bank_code=bank_code
-            )
+        import urllib.parse
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(
+            url=f"/frontend/user/payment-result.html?{urllib.parse.urlencode(query_params)}",
+            status_code=303
         )
 
     return {
@@ -303,8 +295,8 @@ def vnpay_return_callback(request: Request):
 
 @router.get("/vnpay-ipn")
 @router.post("/vnpay-ipn")
-@router.get("/vnpay_ipn")
-@router.post("/vnpay_ipn")
+@router.get("/vnpay_ipn", include_in_schema=False)
+@router.post("/vnpay_ipn", include_in_schema=False)
 def vnpay_ipn_webhook(request: Request):
     """
     Webhook Instant Payment Notification (IPN) do máy chủ VNPay gọi tự động ngầm:

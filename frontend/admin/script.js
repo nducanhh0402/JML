@@ -3,7 +3,7 @@
  * Multi-vendor E-commerce Platform (Shopee / Lazada Model)
  */
 
-const API_BASE_URL = 'http://127.0.0.1:8000';
+const API_BASE_URL = window.API_BASE_URL || 'http://127.0.0.1:8000';
 
 // Toàn bộ cơ sở dữ liệu ban đầu để trống (0 dữ liệu, 0 chỉ số)
 let SHOPS_DATABASE = {};
@@ -363,10 +363,6 @@ async function resetAllMetricsToZero() {
     );
     if (!confirmed) return;
 
-    try {
-        await fetch(`${API_BASE_URL}/api/admin/reset-data`, { method: 'POST' });
-    } catch (e) {}
-
     localStorage.removeItem('JML_ORDERS');
     localStorage.removeItem('JML_RECOMMEND_PRODUCTS');
     localStorage.removeItem('JML_CUSTOMERS');
@@ -488,21 +484,8 @@ async function handleAdminLoginSubmit(e) {
         if (lockModal) lockModal.classList.add('hidden');
         await syncWithFastAPI();
     } catch (err) {
-        // Fallback dự phòng nếu mất kết nối
-        if (username === 'admin' && password === '123456') {
-            const fallbackAdmin = { username: 'admin', role: 'admin', full_name: 'Hoàng Nam (Super Admin)' };
-            if (window.Auth) {
-                Auth.setSession(fallbackAdmin, 'mock_token_admin');
-            } else {
-                localStorage.setItem('JML_ADMIN_USER', JSON.stringify(fallbackAdmin));
-            }
-            const lockModal = document.getElementById('adminLockModal');
-            if (lockModal) lockModal.classList.add('hidden');
-            await syncWithFastAPI();
-        } else {
-            alertEl.textContent = '❌ Lỗi kết nối FastAPI server!';
-            alertEl.className = 'mb-4 p-3 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-200 block';
-        }
+        alertEl.textContent = '❌ Không kết nối được FastAPI server!';
+        alertEl.className = 'mb-4 p-3 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-200 block';
     }
 }
 
@@ -1284,11 +1267,11 @@ function initRevenueChart() {
                 {
                     label: 'Tổng GMV Toàn Sàn (₫)',
                     data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-                    borderColor: '#39522a',
-                    backgroundColor: 'rgba(57, 82, 42, 0.10)',
+                    borderColor: '#1d8cf8',
+                    backgroundColor: 'rgba(29, 140, 248, 0.12)',
                     borderWidth: 2.5,
                     pointBackgroundColor: '#FFFFFF',
-                    pointBorderColor: '#39522a',
+                    pointBorderColor: '#0a55ab',
                     pointBorderWidth: 2,
                     pointRadius: 3.5,
                     fill: true,
@@ -1297,11 +1280,11 @@ function initRevenueChart() {
                 {
                     label: 'Phí Hoa Hồng Sàn Thu (7%)',
                     data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-                    borderColor: '#d49b1a',
+                    borderColor: '#ff4267',
                     backgroundColor: 'transparent',
                     borderWidth: 2,
                     borderDash: [5, 5],
-                    pointBackgroundColor: '#d49b1a',
+                    pointBackgroundColor: '#ff4267',
                     pointRadius: 3,
                     fill: false,
                     tension: 0.35
@@ -1320,12 +1303,12 @@ function initRevenueChart() {
                 }
             },
             scales: {
-                x: { grid: { display: false }, ticks: { font: { size: 11 }, color: '#586552' } },
+                x: { grid: { display: false }, ticks: { font: { size: 11 }, color: '#64748b' } },
                 y: {
-                    grid: { color: '#eceee3' },
+                    grid: { color: '#e2e8f0' },
                     ticks: {
                         font: { size: 11 },
-                        color: '#586552',
+                        color: '#64748b',
                         callback: function(val) {
                             if (val === 0) return '0 ₫';
                             if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M ₫';
@@ -1352,7 +1335,7 @@ function initCategoryChart() {
             labels: ['JML Mall (Chính hãng)', 'Shop Yêu Thích+ (Uy tín)', 'Shop Tiêu Chuẩn'],
             datasets: [{
                 data: [0, 0, 0],
-                backgroundColor: ['#c92a22', '#d49b1a', '#39522a'],
+                backgroundColor: ['#0a55ab', '#ff4267', '#ffb347'],
                 borderWidth: 0,
                 hoverOffset: 4
             }]
@@ -1597,7 +1580,11 @@ async function toggleCustomerBanDirect(arg1, arg2) {
     }
 
     try {
-        await fetch(`${API_BASE_URL}/api/admin/customers/${key}/toggle-ban`, { method: 'PUT' });
+        const action = isCurrentlyBanned ? 'unban' : 'ban';
+        await fetch(`${API_BASE_URL}/api/admin/customers/${encodeURIComponent(key)}/${action}`, {
+            method: 'PUT',
+            headers: getAdminAuthHeaders()
+        });
     } catch (e) {}
 
     let banned = JSON.parse(localStorage.getItem('JML_BANNED_CUSTOMERS') || '[]');
@@ -1650,7 +1637,10 @@ async function deleteCustomerDirect(arg1, arg2, arg3) {
     }
 
     try {
-        const res = await fetch(`${API_BASE_URL}/api/admin/customers/${key}`, { method: 'DELETE' });
+        const res = await fetch(`${API_BASE_URL}/api/admin/customers/${encodeURIComponent(key)}`, {
+            method: 'DELETE',
+            headers: getAdminAuthHeaders()
+        });
         if (res.ok) {
             delete CUSTOMERS_DATABASE[key];
             const localCust = JSON.parse(localStorage.getItem('JML_CUSTOMERS') || '{}');

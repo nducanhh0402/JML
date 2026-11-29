@@ -8,31 +8,31 @@
   <link rel="icon" type="image/svg+xml" href="../admin/jml-store-icon.svg" />
   <link href="https://fonts.googleapis.com" rel="preconnect" />
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap"
     rel="stylesheet" />
   <!-- Auth & RBAC Controller -->
   <script src="../shared/js/auth.js"></script>
-  <link rel="stylesheet" href="../shared/css/koi-lotus-theme.css" />
+  <link rel="stylesheet" href="../shared/css/jml-theme.css" />
   <style>
-    /* ========== RESET & CSS VARIABLES (KOI & LOTUS POND THEME) ========== */
+    /* ========== RESET & CSS VARIABLES (MIDNIGHT SAPPHIRE & CORAL HORIZON) ========== */
     :root {
-      --primary: #c92a22;
-      --primary-hover: #a61e18;
-      --primary-light: #fdf0ee;
-      --secondary: #222a19;
-      --secondary-light: #47543e;
-      --accent: #d49b1a;
-      --success: #39522a;
-      --danger: #c92a22;
-      --background: #f5f5ee;
+      --primary: #ff4267;
+      --primary-hover: #e11d48;
+      --primary-light: #fff1f2;
+      --secondary: #0f172a;
+      --secondary-light: #334155;
+      --accent: #ffb347;
+      --success: #059669;
+      --danger: #e11d48;
+      --background: #f8fafc;
       --surface: #ffffff;
-      --surface-dim: #eceee3;
-      --border: #dce0d2;
-      --text-main: #1a261a;
-      --text-muted: #586552;
-      --shadow-sm: 0 1px 3px rgba(26, 38, 26, 0.06);
-      --shadow-md: 0 4px 14px rgba(26, 38, 26, 0.08);
-      --shadow-lg: 0 12px 28px rgba(26, 38, 26, 0.12);
+      --surface-dim: #f1f5f9;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.12);
       --radius-sm: 8px;
       --radius-md: 12px;
       --radius-lg: 20px;
@@ -46,11 +46,18 @@
     }
 
     body {
-      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: "Be Vietnam Pro", "Segoe UI", Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--background);
       color: var(--text-main);
       line-height: 1.5;
-      overflow-x: hidden;
+      overflow-x: clip;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font-family: inherit;
     }
 
     a {
@@ -192,6 +199,225 @@
       gap: 24px;
       align-items: start;
       margin-bottom: 48px;
+    }
+
+    .cart-left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      min-width: 0;
+    }
+
+    /* Checkout Progress Stepper */
+    .checkout-stepper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: var(--surface-dim);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .step-pill.active {
+      background: var(--primary-light);
+      color: var(--primary);
+      border-color: #fecdd3;
+      box-shadow: 0 2px 8px rgba(225, 29, 72, 0.10);
+    }
+
+    .step-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(0, 0, 0, 0.08);
+    }
+
+    .step-pill.active .step-num {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .step-line {
+      width: 24px;
+      height: 2px;
+      background: var(--border);
+      border-radius: 2px;
+    }
+
+    /* Free shipping perk banner */
+    .perk-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 18px;
+      margin-bottom: 18px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #eff6ff 0%, #fff1f2 55%, #fffbeb 100%);
+      border: 1px solid #fecdd3;
+      box-shadow: var(--shadow-sm);
+      font-size: 13px;
+      color: var(--secondary);
+    }
+
+    .perk-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+    }
+
+    .perk-badge {
+      background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 99px;
+      letter-spacing: 0.3px;
+    }
+
+    /* Quick voucher chips & Recommended section */
+    .voucher-quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 9px;
+    }
+
+    .voucher-chip-btn {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 99px;
+      border: 1px dashed #ff4267;
+      background: #fff1f2;
+      color: #e11d48;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .voucher-chip-btn:hover {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .recommend-card-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 18px 20px;
+    }
+
+    .recommend-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .recommend-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .recommend-grid-mini {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .rec-mini-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: var(--transition);
+    }
+
+    .rec-mini-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+      border-color: #fecdd3;
+    }
+
+    .rec-mini-img {
+      width: 100%;
+      height: 115px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: var(--surface-dim);
+    }
+
+    .rec-mini-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--secondary);
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: 32px;
+    }
+
+    .rec-mini-price {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .btn-rec-add {
+      margin-top: auto;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--primary);
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .btn-rec-add:hover {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    @media (max-width: 900px) {
+      .checkout-stepper {
+        display: none;
+      }
+
+      .recommend-grid-mini {
+        grid-template-columns: repeat(2, 1fr);
+      }
     }
 
     /* ========== CART ITEMS PANEL ========== */
@@ -575,7 +801,7 @@
 
     .voucher-input:focus {
       border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(201, 42, 34, 0.12);
+      box-shadow: 0 0 0 3px rgba(255, 66, 103, 0.14);
     }
 
     .voucher-input.is-invalid {
@@ -946,8 +1172,8 @@
       }
     }
   </style>
-    <script src="../shared/js/koi-banner-ambient.js" defer></script>
-  </head>
+  <script src="../shared/js/jml-banner-ambient.js" defer></script>
+</head>
 
 <body>
   <!-- Top Bar -->
@@ -966,16 +1192,23 @@
   <header class="header-main">
     <div class="container header-inner">
       <a class="logo" href="index.html" title="Về Trang Chủ JML Store">
-        <span class="logo-badge">JML</span>
+        <img src="../admin/jml-store-icon.svg" alt="JML Store" class="jml-brand-icon" />
         <span>STORE</span>
       </a>
 
-      <div
-        style="font-size: 18px; font-weight: 800; color: var(--secondary); display: flex; align-items: center; gap: 8px;">
-        🛒 Giỏ Hàng Của Tôi
+      <div class="checkout-stepper" aria-label="Tiến trình đặt hàng">
+        <span class="step-pill active"><span class="step-num">1</span> Giỏ hàng</span>
+        <span class="step-line"></span>
+        <span class="step-pill"><span class="step-num">2</span> Thanh toán</span>
+        <span class="step-line"></span>
+        <span class="step-pill"><span class="step-num">3</span> Hoàn tất</span>
       </div>
 
       <div class="header-actions">
+        <a href="products.html"
+          style="font-size:13px;font-weight:700;color:var(--secondary);padding:8px 14px;border-radius:99px;border:1px solid var(--border);background:var(--surface-dim);">
+          🛍️ Sản Phẩm
+        </a>
         <button class="btn-action" onclick="window.location.href='products.html'" title="Tiếp tục mua sắm">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="9" cy="21" r="1"></circle>
@@ -994,49 +1227,81 @@
     <div class="breadcrumb">
       <a href="index.html">Trang chủ</a>
       <span class="breadcrumb-sep">/</span>
+      <a href="products.html">Danh sách sản phẩm</a>
+      <span class="breadcrumb-sep">/</span>
       <span style="color: var(--secondary); font-weight: 700;">Giỏ Hàng</span>
+    </div>
+
+    <!-- Perk Strip -->
+    <div class="perk-banner">
+      <div class="perk-banner-left">
+        <span class="perk-badge">JML MALL</span>
+        <span>🚚 Miễn phí vận chuyển Hỏa tốc 2h nội thành • Bảo vệ người mua 100% qua ví trung gian Escrow</span>
+      </div>
+      <span style="font-size:12px;font-weight:700;color:var(--primary);">Ưu đãi hôm nay: FREESHIP • JML50K •
+        GIAM10</span>
     </div>
 
     <!-- Cart Layout -->
     <div class="cart-page">
-      <!-- Left: Cart Items -->
-      <div class="cart-panel">
-        <div class="cart-panel-header">
-          <div class="cart-panel-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <circle cx="9" cy="21" r="1"></circle>
-              <circle cx="20" cy="21" r="1"></circle>
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-            </svg>
-            Sản phẩm trong giỏ
-            <span class="cart-count-badge" id="itemCountBadge">0</span>
+      <!-- Left: Cart Items + Quick Recommendations -->
+      <div class="cart-left-col">
+        <div class="cart-panel">
+          <div class="cart-panel-header">
+            <div class="cart-panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="9" cy="21" r="1"></circle>
+                <circle cx="20" cy="21" r="1"></circle>
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+              </svg>
+              Sản phẩm trong giỏ
+              <span class="cart-count-badge" id="itemCountBadge">0</span>
+            </div>
+            <button class="btn-clear-all" onclick="confirmClearAll()" id="btnClearAll" style="display:none;">
+              🗑️ Xóa tất cả
+            </button>
           </div>
-          <button class="btn-clear-all" onclick="confirmClearAll()" id="btnClearAll" style="display:none;">
-            🗑️ Xóa tất cả
-          </button>
+
+          <!-- Loading -->
+          <div class="cart-loading" id="cartLoading">
+            <div class="spinner"></div>
+            Đang tải giỏ hàng...
+          </div>
+
+          <!-- Items List -->
+          <div class="cart-items-list" id="cartItemsList" style="display:none;"></div>
+
+          <!-- Empty State -->
+          <div class="cart-empty" id="cartEmpty">
+            <div class="cart-empty-icon"
+              style="width:84px;height:84px;margin:0 auto 16px;border-radius:50%;background:linear-gradient(135deg,#eff6ff,#fff1f2);border:1px solid #bfdbfe;display:flex;align-items:center;justify-content:center;font-size:38px;box-shadow:0 8px 20px rgba(29,140,248,0.12);">
+              🛒</div>
+            <div class="cart-empty-title">Giỏ hàng của bạn đang trống</div>
+            <div class="cart-empty-desc">Hãy chọn sản phẩm từ bộ sưu tập gợi ý bên dưới hoặc nạp nhanh giỏ hàng mẫu để
+              trải nghiệm thanh toán!</div>
+            <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:10px;">
+              <a href="products.html" class="btn-shop-now">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                Khám Phá Sản Phẩm
+              </a>
+              <button type="button" onclick="loadSampleDemoCart()"
+                style="display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:var(--radius-sm);font-size:13px;font-weight:700;border:1px solid var(--primary);background:var(--primary-light);color:var(--primary);cursor:pointer;">
+                ✨ Nạp Giỏ Hàng Mẫu
+              </button>
+            </div>
+          </div>
         </div>
 
-        <!-- Loading -->
-        <div class="cart-loading" id="cartLoading">
-          <div class="spinner"></div>
-          Đang tải giỏ hàng...
-        </div>
-
-        <!-- Items List -->
-        <div class="cart-items-list" id="cartItemsList" style="display:none;"></div>
-
-        <!-- Empty State -->
-        <div class="cart-empty" id="cartEmpty">
-          <div class="cart-empty-icon">🛒</div>
-          <div class="cart-empty-title">Giỏ hàng đang trống</div>
-          <div class="cart-empty-desc">Bạn chưa thêm sản phẩm nào. Hãy khám phá các sản phẩm tuyệt vời!</div>
-          <a href="products.html" class="btn-shop-now">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            Khám Phá Sản Phẩm
-          </a>
+        <!-- Recommended Quick-Add Panel -->
+        <div class="recommend-card-panel">
+          <div class="recommend-header">
+            <div class="recommend-title">🔥 Gợi Ý Sản Phẩm Nổi Bật — Thêm Nhanh Vào Giỏ</div>
+            <a href="products.html" style="font-size:12px;font-weight:700;color:var(--primary);">Xem tất cả →</a>
+          </div>
+          <div class="recommend-grid-mini" id="cartRecommendGrid"></div>
         </div>
       </div>
 
@@ -1073,27 +1338,25 @@
             <span>Mã Giảm Giá / Voucher</span>
           </div>
           <div class="voucher-input-group" id="voucherInputGroup">
-            <input
-              type="text"
-              id="voucherInput"
-              class="voucher-input"
-              placeholder="Nhập mã ưu đãi (VD: JML50K)"
-              maxlength="30"
-              autocomplete="off"
-            />
-            <button
-              type="button"
-              id="btnApplyVoucher"
-              class="btn-apply-voucher"
-              onclick="handleApplyVoucher()"
-            >
+            <input type="text" id="voucherInput" class="voucher-input" placeholder="Mã ưu đãi (VD: JML50K)"
+              maxlength="30" autocomplete="off" />
+            <button type="button" id="btnApplyVoucher" class="btn-apply-voucher" onclick="handleApplyVoucher()">
               Áp Dụng
             </button>
+          </div>
+          <div class="voucher-quick-chips">
+            <button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('JML50K')">🎟️ JML50K
+              (-50K)</button>
+            <button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('GIAM10')">🎟️ GIAM10
+              (-10%)</button>
+            <button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('FREESHIP')">🚚
+              FREESHIP</button>
           </div>
           <div class="voucher-msg" id="voucherMsg"></div>
           <div class="voucher-applied-tag" id="voucherAppliedTag">
             <span>🎉 Đã áp dụng mã: <strong id="voucherTagCode"></strong></span>
-            <button type="button" class="btn-remove-voucher" onclick="handleRemoveVoucher()" title="Hủy bỏ mã này">✕ Bỏ</button>
+            <button type="button" class="btn-remove-voucher" onclick="handleRemoveVoucher()" title="Hủy bỏ mã này">✕
+              Bỏ</button>
           </div>
         </div>
 
@@ -1152,7 +1415,7 @@
        Tính năng: tăng/giảm số lượng, xóa, tổng tiền tức thì
     ============================================================ */
 
-    const API_BASE = 'http://127.0.0.1:8000';
+    const API_BASE = window.API_BASE_URL || 'http://127.0.0.1:8000';
     const CART_KEY = 'JML_CART_ITEMS';
 
     let cartItems = [];   // [{id, title, price, image, shopName, qty, originalPrice?}]
@@ -1181,9 +1444,95 @@
       // Kiểm tra API backend
       await checkApiStatus();
 
-      // Load giỏ hàng
+      // Load giỏ hàng + gợi ý sản phẩm
       await loadCart();
+      loadCartRecommendations();
     });
+
+    const FALLBACK_RECOMMEND_ITEMS = [
+      { id: 1, title: "Tai Nghe Chụp Tai Apple AirPods Max Siêu Chống Ồn ANC", price: 12490000, originalPrice: 14990000, shopName: "SoundMax & Marshall Audio", image: "https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=600&q=80" },
+      { id: 3, title: "Tai Nghe Chống Ồn Cao Cấp Sony WH-1000XM5 Pin 30 Giờ", price: 7690000, originalPrice: 8990000, shopName: "SoundMax & Marshall Audio", image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=600&q=80" },
+      { id: 13, title: "Máy Tính Bảng Apple iPad Pro M4 11 inch Wi-Fi 256GB", price: 26890000, originalPrice: 28990000, shopName: "GearVN Official Store", image: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=600&q=80" },
+      { id: 15, title: "Chuột Công Thái Học Không Dây Logitech MX Master 3S", price: 2490000, originalPrice: 2990000, shopName: "GearVN Official Store", image: "https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?auto=format&fit=crop&w=600&q=80" }
+    ];
+    let recommendedPool = [...FALLBACK_RECOMMEND_ITEMS];
+
+    async function loadCartRecommendations() {
+      const grid = document.getElementById('cartRecommendGrid');
+      if (!grid) return;
+      try {
+        if (apiOnline) {
+          const res = await fetch(`${API_BASE}/api/products/filter?page=1&page_size=4&sort=rating_desc`);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.items) && data.items.length) {
+              recommendedPool = data.items.slice(0, 4).map(p => ({
+                id: p.id,
+                title: p.title,
+                price: Number(p.price) || 0,
+                originalPrice: Number(p.originalPrice || p.original_price || p.price) || 0,
+                shopName: p.shopName || p.shop_name || 'JML Official Store',
+                image: (p.images && p.images[0]) ? p.images[0] : parseImages(p.images_json)
+              }));
+            }
+          }
+        }
+      } catch (e) { }
+
+      grid.innerHTML = recommendedPool.map((p, i) => `
+        <div class="rec-mini-card">
+          <img class="rec-mini-img" src="${p.image}" alt="${p.title}" onerror="this.src='${getPlaceholderImg()}'" />
+          <div class="rec-mini-name" title="${p.title}">${p.title}</div>
+          <div class="rec-mini-price">${formatCurrency(p.price)}</div>
+          <button type="button" class="btn-rec-add" onclick="quickAddRecommendToCart(${i})">+ Thêm vào giỏ</button>
+        </div>
+      `).join('');
+    }
+
+    async function quickAddRecommendToCart(idx) {
+      const p = recommendedPool[idx];
+      if (!p) return;
+      const existing = cartItems.find(it => it.id === p.id || it.product_id === p.id);
+      if (existing) {
+        existing.qty = (existing.qty || 1) + 1;
+      } else {
+        cartItems.push({
+          id: p.id,
+          product_id: p.id,
+          title: p.title,
+          price: p.price,
+          originalPrice: p.originalPrice || p.price,
+          image: p.image,
+          shopName: p.shopName,
+          qty: 1
+        });
+      }
+      syncLocalStorage();
+      renderCart();
+      if (apiOnline && currentUser && currentUser.id) {
+        try {
+          await fetch(`${API_BASE}/api/cart/items`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: Number(currentUser.id), product_id: Number(p.id), quantity: 1 })
+          });
+        } catch (e) { }
+      }
+      showToast(`✓ Đã thêm "${p.title.substring(0, 26)}..." vào giỏ hàng!`);
+    }
+
+    async function loadSampleDemoCart() {
+      await quickAddRecommendToCart(0);
+      await quickAddRecommendToCart(3);
+    }
+
+    function quickSelectCartVoucher(code) {
+      const inp = document.getElementById('voucherInput');
+      if (inp) {
+        inp.value = code;
+        handleApplyVoucher();
+      }
+    }
 
     async function checkApiStatus() {
       try {
@@ -1742,6 +2091,8 @@
       document.getElementById('cartItemsList').style.display = show ? 'none' : '';
       document.getElementById('cartEmpty').style.display = 'none';
     }
+
+
 
     function formatCurrency(amount) {
       return Number(amount).toLocaleString('vi-VN') + ' ₫';

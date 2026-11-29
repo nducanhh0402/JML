@@ -689,7 +689,7 @@ function renderHomepageBanners(banners) {
           const desc = escapeHomepageHtml(b.description || "Khám phá ngay");
           return `
                   <div class="side-banner side-banner-${idx === 0 ? "1" : "2"}">
-                    <span style="font-size: 11px; font-weight: 700; color: #fed7aa; text-transform: uppercase;">${desc}</span>
+                    <span style="font-size: 11px; font-weight: 700; color: #ffb347; text-transform: uppercase;">${desc}</span>
                     <h3 class="side-banner-title">${title}</h3>
                     <a class="side-banner-link" href="#flashSaleSection" onclick="scrollToFlashSale(); return false;">Khám phá chi tiết →</a>
                   </div>`;
@@ -2014,7 +2014,7 @@ function checkUrlHash() {
     const id = hash.replace("#product/", "");
     if (id) openProductDetail(id);
   } else if (hash === "#cart") {
-    showCartView();
+    window.location.replace("cart.html");
   } else {
     showHomeView();
   }
@@ -2185,12 +2185,37 @@ if (notifToggleBtn) {
   });
 }
 
+function getLoggedInHeaderUser() {
+  if (typeof Auth !== "undefined" && typeof Auth.isAuthenticated === "function" && Auth.isAuthenticated()) {
+    const authUser = Auth.getUser();
+    if (authUser && (authUser.full_name || authUser.username)) return authUser;
+  }
+  const rawCust =
+    localStorage.getItem("JML_CUSTOMER_USER") ||
+    localStorage.getItem("JML_AUTH_USER");
+  if (rawCust) {
+    try {
+      const parsed = JSON.parse(rawCust);
+      if (parsed && (parsed.full_name || parsed.username)) return parsed;
+    } catch (e) {}
+  }
+  return null;
+}
+
 if (userProfileBtn) {
   userProfileBtn.addEventListener("click", (e) => {
     e.stopPropagation();
+    if (!getLoggedInHeaderUser()) {
+      closeAllDropdowns();
+      window.location.href = "../auth/index.html";
+      return;
+    }
     const isShown = userDropdown.style.display === "flex";
     closeAllDropdowns();
-    if (!isShown) userDropdown.style.display = "flex";
+    if (!isShown) {
+      userDropdown.hidden = false;
+      userDropdown.style.display = "flex";
+    }
   });
 }
 
@@ -2206,13 +2231,27 @@ document.addEventListener("click", () => {
   closeAllDropdowns();
 });
 
-function addToCart(title, price, image, shopName = "") {
+async function addToCart(title, price, image, shopName = "") {
   const productShop = shopName || "Trungshop";
-  const existing = cartItems.find((item) => item.title === title);
+  const matchedProd =
+    FLASH_PRODUCTS.find((p) => p.title === title) ||
+    RECOMMEND_PRODUCTS.find((p) => p.title === title) ||
+    null;
+  const prodId = matchedProd ? matchedProd.id : null;
+
+  const existing = cartItems.find(
+    (item) => (prodId && (item.product_id === prodId || item.id === prodId)) || item.title === title,
+  );
   if (existing) {
     existing.qty = (existing.qty || 1) + 1;
+    if (prodId && !existing.product_id) {
+      existing.product_id = prodId;
+      existing.id = prodId;
+    }
   } else {
     cartItems.push({
+      id: prodId || Date.now(),
+      product_id: prodId,
       title,
       price,
       image,
@@ -2227,6 +2266,22 @@ function addToCart(title, price, image, shopName = "") {
     cartCountBadge.classList.remove("bounce");
     void cartCountBadge.offsetWidth; // Trigger reflow
     cartCountBadge.classList.add("bounce");
+  }
+
+  // Đồng bộ với Backend /api/cart/items nếu đã đăng nhập và có product_id thực
+  const user = typeof Auth !== "undefined" ? Auth.getUser() : null;
+  if (user && user.id && prodId) {
+    try {
+      await fetch(`${API_BASE_URL}/api/cart/items`, {
+        method: "POST",
+        headers: getIndexSearchHeaders(true),
+        body: JSON.stringify({
+          user_id: Number(user.id),
+          product_id: Number(prodId),
+          quantity: 1,
+        }),
+      });
+    } catch (e) {}
   }
 
   // Bật Toast notification
@@ -2307,46 +2362,60 @@ function handleCheckout() {
 }
 
 function syncCustomerAuthHeader() {
-  const rawCust =
-    localStorage.getItem("JML_CUSTOMER_USER") ||
-    localStorage.getItem("JML_AUTH_USER");
+  const user = getLoggedInHeaderUser();
   const avatarEl = document.getElementById("headerUserAvatar");
   const nameEl = document.getElementById("headerUserName");
   const dropNameEl = document.getElementById("dropdownUserFullName");
+  const chevronEl = document.getElementById("headerUserChevron");
 
-  if (rawCust) {
-    try {
-      const user = JSON.parse(rawCust);
-      if (user && user.full_name) {
-        const words = user.full_name.trim().split(/\s+/);
-        const initials =
-          words.length >= 2
-            ? (words[0][0] + words[words.length - 1][0]).toUpperCase()
-            : user.full_name.slice(0, 2).toUpperCase();
-        if (avatarEl) avatarEl.textContent = initials;
-        if (nameEl) nameEl.textContent = user.full_name;
-        if (dropNameEl) {
-          const roleLabel =
-            user.role === "admin"
-              ? "Admin"
-              : user.role === "seller"
-                ? "Chủ Shop"
-                : user.rank || "Thành viên";
-          dropNameEl.textContent = `${user.full_name} (${roleLabel})`;
-        }
-        return;
-      }
-    } catch (e) {}
+  const authOnlyEls = document.querySelectorAll(".auth-only-action");
+
+  if (user) {
+    authOnlyEls.forEach((el) => { el.hidden = false; });
+    const displayName = user.full_name || user.username || "Thành viên";
+    const words = displayName.trim().split(/\s+/);
+    const initials =
+      words.length >= 2
+        ? (words[0][0] + words[words.length - 1][0]).toUpperCase()
+        : displayName.slice(0, 2).toUpperCase();
+    if (avatarEl) avatarEl.textContent = initials;
+    if (nameEl) nameEl.textContent = displayName;
+    if (chevronEl) chevronEl.style.display = "inline-block";
+    if (userDropdown) userDropdown.hidden = false;
+    if (dropNameEl) {
+      const roleLabel =
+        user.role === "admin"
+          ? "Admin"
+          : user.role === "seller"
+            ? "Chủ Shop"
+            : user.rank || "Thành viên";
+      dropNameEl.textContent = `${displayName} (${roleLabel})`;
+    }
+    return;
   }
   if (avatarEl) avatarEl.textContent = "KH";
-  if (nameEl) nameEl.textContent = "Đăng nhập";
+  if (nameEl) nameEl.textContent = "Đăng nhập / Đăng ký";
+  if (chevronEl) chevronEl.style.display = "none";
+  authOnlyEls.forEach((el) => { el.hidden = true; });
+  if (userDropdown) {
+    userDropdown.hidden = true;
+    userDropdown.style.display = "none";
+  }
   if (dropNameEl) dropNameEl.textContent = "Khách vãng lai (Chưa đăng nhập)";
 }
 
 function handleUserLogout() {
-  localStorage.removeItem("JML_CUSTOMER_USER");
-  localStorage.removeItem("JML_AUTH_USER");
-  localStorage.removeItem(CART_STORAGE_KEY);
+  if (typeof Auth !== "undefined" && typeof Auth.logout === "function") {
+    localStorage.removeItem(CART_STORAGE_KEY);
+    Auth.logout();
+  } else {
+    localStorage.removeItem("JML_CUSTOMER_USER");
+    localStorage.removeItem("JML_AUTH_USER");
+    localStorage.removeItem("JML_ACCESS_TOKEN");
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("user");
+    localStorage.removeItem(CART_STORAGE_KEY);
+  }
   cartItems = [];
   updateCartDisplay();
   syncCustomerAuthHeader();
@@ -2355,10 +2424,9 @@ function handleUserLogout() {
 }
 
 function openCustomerAuthModal(mode = "login") {
-  const modal = document.getElementById("customerAuthModal");
-  if (!modal) return;
-  modal.style.display = "flex";
-  switchCustAuthMode(mode);
+  closeAllDropdowns();
+  window.location.href =
+    mode === "register" ? "../auth/index.html?tab=register" : "../auth/index.html";
 }
 
 function closeCustomerAuthModal() {
@@ -2482,6 +2550,9 @@ async function handleCustomerRegisterSubmit(e) {
 document.addEventListener("DOMContentLoaded", () => {
   syncCustomerAuthHeader();
   syncCartAfterLogin();
+  if (typeof loadIndexRecentSearches === "function") {
+    loadIndexRecentSearches();
+  }
 });
 
 // Lắng nghe sự kiện đăng nhập / đăng xuất để đồng bộ biểu tượng giỏ hàng tức thì
@@ -2980,7 +3051,7 @@ function renderUserOrders(orders) {
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <span style="font-weight: 800; color: #0f172a;">${o.id_display || "#" + o.order_key}</span>
                   <span style="color: #cbd5e1;">•</span>
-                  <span style="color: #64748b;">Shop: <strong style="color: #ea580c;">${o.shop_name || "Trungshop"}</strong></span>
+                  <span style="color: #64748b;">Shop: <strong style="color: #e11d48;">${o.shop_name || "Trungshop"}</strong></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <span class="order-status-badge" style="padding: 4px 12px; border-radius: 99px; font-weight: 700; font-size: 11px; background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder};">
@@ -3012,7 +3083,7 @@ function renderUserOrders(orders) {
                 <div style="display: flex; align-items: center; gap: 12px; margin-left: auto;">
                   <div>
                     <span style="color: #64748b; margin-right: 6px;">Tổng thanh toán:</span>
-                    <strong style="font-size: 15px; color: #ea580c; font-weight: 800;">${o.total}</strong>
+                    <strong style="font-size: 15px; color: #e11d48; font-weight: 800;">${o.total}</strong>
                   </div>
                   <!-- Duy Nhất 1 Nút Xác Nhận Ở Chân Đơn Hàng -->
                   ${
@@ -3157,9 +3228,78 @@ document.querySelectorAll(".reveal-on-scroll").forEach((el) => {
 // --------------------------------------------------------------------------
 // 8. TÌM KIẾM THÔNG MINH
 // --------------------------------------------------------------------------
-function handleSearch() {
+function getIndexSearchSessionId() {
+  let sid = localStorage.getItem("JML_SEARCH_SESSION_ID");
+  if (!sid) {
+    sid = "sess_" + Math.random().toString(36).slice(2, 11) + Date.now().toString(36);
+    localStorage.setItem("JML_SEARCH_SESSION_ID", sid);
+  }
+  return sid;
+}
+
+function getIndexSearchHeaders(includeJson = false) {
+  const headers = {};
+  if (includeJson) headers["Content-Type"] = "application/json";
+  const token =
+    typeof Auth !== "undefined"
+      ? Auth.getToken()
+      : localStorage.getItem("JML_ACCESS_TOKEN") || localStorage.getItem("access_token");
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  return headers;
+}
+
+function escapeSearchHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+async function loadIndexRecentSearches() {
+  const keywordsWrap = document.querySelector(".search-keywords");
+  if (!keywordsWrap) return;
+  let bar = document.getElementById("indexRecentSearches");
+  if (!bar) {
+    bar = document.createElement("span");
+    bar.id = "indexRecentSearches";
+    bar.style.cssText = "display:inline-flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-right:4px;flex-shrink:0;";
+    keywordsWrap.insertBefore(bar, keywordsWrap.firstChild);
+  }
+  try {
+    const qs = new URLSearchParams({
+      limit: "5",
+      session_id: getIndexSearchSessionId(),
+    });
+    const res = await fetch(`${API_BASE_URL}/api/products/recent-searches?${qs.toString()}`, {
+      headers: getIndexSearchHeaders(false),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const items = data.items || [];
+    if (!items.length) {
+      bar.innerHTML = "";
+      return;
+    }
+    bar.innerHTML =
+      `<span style="font-weight:600;color:var(--primary);white-space:nowrap;">Gần đây:</span>` +
+      items
+        .slice(0, 3)
+        .map(
+          (item) =>
+            `<a href="#" onclick="applyQuickSearch('${escapeSearchHtml(item.keyword)}'); return false;" style="background:rgba(255,66,103,0.10);border-radius:99px;padding:1px 8px;white-space:nowrap;">${escapeSearchHtml(item.keyword)}</a>`,
+        )
+        .join("");
+  } catch (e) {
+    // Bỏ qua khi backend chưa chạy
+  }
+}
+
+async function handleSearch() {
   const input = document.getElementById("searchInput");
-  const query = (input ? input.value : "").trim().toLowerCase();
+  const rawQuery = (input ? input.value : "").trim();
+  const query = rawQuery.toLowerCase();
 
   // Đảm bảo đang ở view home khi tìm kiếm
   showHomeView();
@@ -3169,11 +3309,51 @@ function handleSearch() {
     return;
   }
 
-  const matched = RECOMMEND_PRODUCTS.filter(
+  let matched = RECOMMEND_PRODUCTS.filter(
     (p) =>
       p.title.toLowerCase().includes(query) ||
       p.category.toLowerCase().includes(query),
   );
+
+  // Gọi API tìm kiếm + lưu từ khóa tìm kiếm gần đây (TF16EF3)
+  try {
+    const qs = new URLSearchParams({
+      q: rawQuery,
+      page: "1",
+      page_size: "24",
+      session_id: getIndexSearchSessionId(),
+    });
+    const res = await fetch(`${API_BASE_URL}/api/products/search?${qs.toString()}`, {
+      headers: getIndexSearchHeaders(false),
+    });
+    if (res.ok) {
+      const apiData = await res.json();
+      if (Array.isArray(apiData.items)) {
+        matched = apiData.items.map((item) => {
+          let imgs = ["https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80"];
+          try {
+            const parsed = JSON.parse(item.images_json || "[]");
+            if (Array.isArray(parsed) && parsed.length) imgs = parsed;
+          } catch (e) {}
+          return {
+            id: item.id,
+            title: item.title,
+            category: item.category || "tech",
+            price: Number(item.price) || 0,
+            originalPrice: Number(item.original_price) || Number(item.price) || 0,
+            rating: Number(item.rating) || 4.9,
+            soldCount: Number(item.sold) || 0,
+            shopName: item.shop_name || "JML Official Store",
+            images: imgs,
+            image: imgs[0],
+          };
+        });
+      }
+      loadIndexRecentSearches();
+    }
+  } catch (e) {
+    // Fallback sang RECOMMEND_PRODUCTS cục bộ
+  }
 
   const container = document.getElementById("recommendProductsContainer");
   if (container) {
@@ -3251,7 +3431,7 @@ if (window.location.hash.startsWith("#product/") || window.location.hash === "#c
 
 // ─── Thêm vào cuối file buyer-index.js ───
 
-const API_BASE = 'http://127.0.0.1:8000';
+const API_BASE = window.API_BASE_URL || 'http://127.0.0.1:8000';
 let cvApiOnline = false;
 let cvPendingAction = null; // { type: 'remove'|'clear', idx? }
 
@@ -3288,29 +3468,10 @@ function cvCloseConfirm() {
   if (el) el.classList.remove('show');
 }
 
-// ─── Chuyển sang view giỏ hàng ───
+// ─── Chuyển sang trang giỏ hàng thống nhất (cart.html) ───
 async function showCartView() {
-  const homeView   = document.getElementById('view-home');
-  const detailView = document.getElementById('view-product-detail');
-  const cartView   = document.getElementById('view-cart');
-  if (!cartView) return;
-
-  if (homeView)   homeView.classList.remove('active');
-  if (detailView) detailView.classList.remove('active');
-  cartView.classList.add('active');
-  window.location.hash = 'cart';
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-
-  // Đóng dropdown giỏ hàng nếu đang mở
   closeAllDropdowns();
-
-  // Kiểm tra API
-  try {
-    const r = await fetch(`${API_BASE}/`, { signal: AbortSignal.timeout(1500) });
-    cvApiOnline = r.ok;
-  } catch { cvApiOnline = false; }
-
-  cvLoadAndRender();
+  window.location.href = 'cart.html';
 }
 
 // ─── Tải dữ liệu giỏ từ API hoặc localStorage ───

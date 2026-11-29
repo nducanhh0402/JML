@@ -50,6 +50,7 @@ class OrderCreate(BaseModel):
     discount_code: Optional[str] = ""
     discount_amount: Optional[int] = 0
     payment_method: Optional[str] = "cod"
+    bank_code: Optional[str] = None
     clear_cart: Optional[bool] = True
 
 
@@ -239,6 +240,13 @@ class AdminOrderResponse(BaseModel):
     status: str
     createdAt: str = ""
     items: List[AdminOrderItemResponse] = []
+
+
+class RecentSearchCreate(BaseModel):
+    keyword: str = Field(..., max_length=200)
+    session_id: Optional[str] = Field(default=None, max_length=100)
+    user_id: Optional[int] = Field(default=None, ge=1)
+
 
 
 

@@ -38,6 +38,29 @@ def to_dict(obj: Any) -> Dict[str, Any]:
     return dict(obj)
 
 
+def _extract_optional_user_id_from_request(request: Optional[Request]) -> Optional[int]:
+    """Lấy user_id từ Authorization Bearer token nếu client không truyền user_id trong body."""
+    if request is None:
+        return None
+    if hasattr(request.state, "user") and isinstance(request.state.user, dict):
+        uid = request.state.user.get("user_id") or request.state.user.get("sub")
+        if uid is not None and str(uid).isdigit():
+            return int(uid)
+    auth_header = request.headers.get("Authorization") if hasattr(request, "headers") else None
+    if not auth_header:
+        return None
+    parts = auth_header.strip().split()
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        return None
+    payload = decode_access_token(parts[1])
+    if not payload:
+        return None
+    uid = payload.get("user_id") or payload.get("sub")
+    if uid is not None and str(uid).isdigit():
+        return int(uid)
+    return None
+
+
 def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Dict[str, Any]:
     """
     Quy trình nghiệp vụ tạo đơn hàng chuẩn ACID Transaction:
@@ -83,6 +106,11 @@ def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Di
         )
 
     user_id = payload_data.get("user_id")
+    if not user_id and buyer_phone:
+        cursor.execute("SELECT id FROM users WHERE phone = ? LIMIT 1;", (buyer_phone,))
+        matched_user = cursor.fetchone()
+        if matched_user:
+            user_id = matched_user["id"]
     cart_id = payload_data.get("cart_id")
     items_input = payload_data.get("items")
     target_cart_id = cart_id
@@ -376,10 +404,12 @@ def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Di
                     p_status = "pending"
                     try:
                         from backend.src.utils.vnpay import build_payment_url
+                        req_bank_code = payload_data.get("bank_code")
                         vnpay_url, vnp_params = build_payment_url(
                             order_key=order_key,
                             amount=numeric_total,
-                            order_desc=f"Thanh toan don hang {order_key}"
+                            order_desc=f"Thanh toan don hang {order_key}",
+                            bank_code=req_bank_code
                         )
                         txn_code = vnp_params.get("vnp_TxnRef", txn_code)
                     except Exception:
@@ -402,6 +432,29 @@ def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Di
                 """, (order_key, user_id))
         except Exception:
             pass
+
+        # 10b. Ghi nhận sử dụng mã giảm giá vào `vouchers` & `voucher_usages` (TF16B8D)
+        if discount_code:
+            try:
+                clean_code = str(discount_code).strip().upper()
+                cursor.execute("SELECT id, usage_limit, used_count FROM vouchers WHERE code = ? LIMIT 1;", (clean_code,))
+                v_row = cursor.fetchone()
+                if v_row:
+                    cursor.execute(
+                        "UPDATE vouchers SET used_count = used_count + 1 WHERE id = ? AND used_count < usage_limit;",
+                        (v_row["id"],),
+                    )
+                    cursor.execute("SHOW TABLES LIKE 'voucher_usages';")
+                    if cursor.fetchone():
+                        cursor.execute(
+                            """
+                            INSERT INTO voucher_usages (voucher_id, user_id, order_key, discount_amount, order_subtotal, final_total)
+                            VALUES (?, ?, ?, ?, ?, ?);
+                            """,
+                            (v_row["id"], user_id, order_key, discount_amount, items_subtotal, numeric_total),
+                        )
+            except Exception:
+                pass
 
         # 11. Cập nhật hoặc thêm mới Khách hàng vào bảng `customers`
         cursor.execute("SELECT * FROM customers WHERE phone = ?;", (buyer_phone,))
@@ -497,7 +550,7 @@ def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Di
 
 
 @router.post("/api/orders/from-cart")
-def create_order_from_cart(payload: Union[CreateOrderFromCartRequest, OrderCreate]):
+def create_order_from_cart(payload: Union[CreateOrderFromCartRequest, OrderCreate], request: Request = None):
     """
     API Tạo đơn hàng từ giỏ hàng (TF1734A):
     - Kiểm tra khóa tài khoản người mua.
@@ -510,6 +563,10 @@ def create_order_from_cart(payload: Union[CreateOrderFromCartRequest, OrderCreat
     conn = get_db_connection()
     try:
         payload_data = to_dict(payload)
+        if not payload_data.get("user_id"):
+            token_uid = _extract_optional_user_id_from_request(request)
+            if token_uid:
+                payload_data["user_id"] = token_uid
         res = execute_order_creation_transaction(conn, payload_data)
         return res
     finally:
@@ -517,7 +574,7 @@ def create_order_from_cart(payload: Union[CreateOrderFromCartRequest, OrderCreat
 
 
 @router.post("/api/orders")
-def create_order(payload: OrderCreate):
+def create_order(payload: OrderCreate, request: Request = None):
     """
     Tạo đơn hàng từ giỏ hàng hoặc từ form thanh toán.
     Tự động chạy Transaction kiểm tra tồn kho, trừ kho, sinh mã và xóa giỏ.
@@ -525,6 +582,10 @@ def create_order(payload: OrderCreate):
     conn = get_db_connection()
     try:
         payload_data = to_dict(payload)
+        if not payload_data.get("user_id"):
+            token_uid = _extract_optional_user_id_from_request(request)
+            if token_uid:
+                payload_data["user_id"] = token_uid
         res = execute_order_creation_transaction(conn, payload_data)
         return res
     finally:

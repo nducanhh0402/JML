@@ -10,118 +10,14 @@ try:
 except ImportError:
     pass
 
-# ==============================================================================
-# CẤU HÌNH KẾT NỐI MYSQL SERVER (Chạy trên cổng mặc định 3306)
-# Bạn có thể chỉnh sửa trực tiếp user/password ở đây hoặc qua file .env
-# ==============================================================================
-MYSQL_CONFIG = {
-    "host": os.getenv("MYSQL_HOST", "127.0.0.1"),
-    "port": int(os.getenv("MYSQL_PORT", 3306)),
-    "user": os.getenv("MYSQL_USER", "root"),
-    "password": os.getenv("MYSQL_PASSWORD", "123456"),
-    "database": os.getenv("MYSQL_DB", "jml_marketplace"),
-    "charset": "utf8mb4",
-    "autocommit": True,
-}
-
-
-class MySQLRow(dict):
-    """Hỗ trợ truy cập cả theo tên cột row['title'] và chỉ số row[0] như SQLite Row."""
-
-    def __getitem__(self, key):
-        if isinstance(key, int):
-            return list(self.values())[key]
-        return super().__getitem__(key)
-
-
-class CursorWrapper:
-    """Wrapper cho PyMySQL Cursor: Tự động chuyển đổi ký tự ? của SQLite sang %s của MySQL."""
-
-    def __init__(self, cursor):
-        self.cur = cursor
-
-    def _convert_sql(self, sql, args=None):
-        if args and "?" in sql:
-            return sql.replace("%", "%%").replace("?", "%s")
-        return sql.replace("?", "%s")
-
-    def execute(self, sql, args=None):
-        sql_converted = self._convert_sql(sql, args)
-        return self.cur.execute(sql_converted, args if args else None)
-
-    def executemany(self, sql, args=None):
-        sql_converted = self._convert_sql(sql, args)
-        return self.cur.executemany(sql_converted, args)
-
-    def fetchone(self):
-        row = self.cur.fetchone()
-        return MySQLRow(row) if row else None
-
-    def fetchall(self):
-        rows = self.cur.fetchall()
-        return [MySQLRow(r) for r in rows]
-
-    def __getattr__(self, name):
-        return getattr(self.cur, name)
-
-
-class ConnectionWrapper:
-    """Wrapper cho PyMySQL Connection."""
-
-    def __init__(self, conn):
-        self.conn = conn
-
-    def cursor(self):
-        return CursorWrapper(self.conn.cursor(pymysql.cursors.DictCursor))
-
-    def begin(self):
-        """Bắt đầu một Transaction mới."""
-        if hasattr(self.conn, "begin"):
-            self.conn.begin()
-
-    def autocommit(self, value: bool):
-        """Bật/tắt chế độ tự động commit để quản lý Transaction thủ công."""
-        if hasattr(self.conn, "autocommit"):
-            self.conn.autocommit(value)
-
-    def commit(self):
-        self.conn.commit()
-
-    def rollback(self):
-        self.conn.rollback()
-
-    def close(self):
-        self.conn.close()
-
-    def __getattr__(self, name):
-        return getattr(self.conn, name)
-
-
-def ensure_database_exists():
-    """Tự động tạo database MySQL 'jml_marketplace' nếu chưa có."""
-    try:
-        conn = pymysql.connect(
-            host=MYSQL_CONFIG["host"],
-            port=MYSQL_CONFIG["port"],
-            user=MYSQL_CONFIG["user"],
-            password=MYSQL_CONFIG["password"],
-            charset="utf8mb4",
-            autocommit=True,
-        )
-        with conn.cursor() as cur:
-            cur.execute(
-                f"CREATE DATABASE IF NOT EXISTS `{MYSQL_CONFIG['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-            )
-        conn.close()
-    except Exception as e:
-        print("Cảnh báo kiểm tra database:", e)
-
-
-def get_db_connection():
-    """Tạo kết nối tới cơ sở dữ liệu MySQL Server (127.0.0.1:3306)."""
-    ensure_database_exists()
-    conn = pymysql.connect(**MYSQL_CONFIG)
-    return ConnectionWrapper(conn)
+from backend.src.config.database import (
+    ConnectionWrapper,
+    CursorWrapper,
+    MYSQL_CONFIG,
+    MySQLRow,
+    ensure_database_exists,
+    get_db_connection,
+)
 
 
 def ensure_users_constraints(cursor):
@@ -470,7 +366,7 @@ def init_db(seed=False):
     except Exception:
         pass
 
-    # 11. Bảng VOUCHERS (Mã giảm giá khuyến mãi) - TF17167
+    # 11. Bảng VOUCHERS (Mã giảm giá khuyến mãi) - TF1728C / TF17167
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS vouchers (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -488,7 +384,8 @@ def init_db(seed=False):
         is_active TINYINT(1) NOT NULL DEFAULT 1,
         created_by INT DEFAULT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     """)
 
@@ -501,7 +398,40 @@ def init_db(seed=False):
     except Exception:
         pass
 
-    # 12. Bảng REVIEWS (Đánh giá & chấm sao 1-5 cho từng sản phẩm) - TF174F6
+    # 12. Bảng VOUCHER_USAGES (Lịch sử sử dụng mã giảm giá) - TF1728C
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS voucher_usages (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        voucher_id INT NOT NULL,
+        user_id INT NOT NULL,
+        order_key VARCHAR(50) DEFAULT NULL,
+        discount_amount BIGINT NOT NULL DEFAULT 0,
+        order_subtotal BIGINT NOT NULL DEFAULT 0,
+        final_total BIGINT NOT NULL DEFAULT 0,
+        used_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (voucher_id) REFERENCES vouchers (id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    """)
+
+    try:
+        cursor.execute("CREATE INDEX idx_usages_voucher ON voucher_usages (voucher_id);")
+    except Exception:
+        pass
+    try:
+        cursor.execute("CREATE INDEX idx_usages_user ON voucher_usages (user_id);")
+    except Exception:
+        pass
+    try:
+        cursor.execute("CREATE INDEX idx_usages_order ON voucher_usages (order_key);")
+    except Exception:
+        pass
+    try:
+        cursor.execute("CREATE INDEX idx_usages_user_voucher ON voucher_usages (user_id, voucher_id);")
+    except Exception:
+        pass
+
+    # 13. Bảng REVIEWS (Đánh giá & chấm sao 1-5 cho từng sản phẩm) - TF174F6
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS reviews (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -517,12 +447,34 @@ def init_db(seed=False):
         INDEX idx_review_created (created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     """)
+
+    # 14. Bảng SEARCH_HISTORY (Lưu từ khóa tìm kiếm gần đây của người dùng) - TF16EF3
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS search_history (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_key VARCHAR(120) NOT NULL,
+        user_id INT NULL,
+        keyword VARCHAR(100) NOT NULL,
+        keyword_normalized VARCHAR(100) NOT NULL,
+        search_count INT NOT NULL DEFAULT 1,
+        last_searched_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_search_history_user_keyword (user_key, keyword_normalized),
+        INDEX idx_search_history_user_recent (user_key, last_searched_at),
+        INDEX idx_search_history_user_id (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    """)
     # TF175F0: Index tối ưu lọc trạng thái, khoảng ngày và lịch sử đơn
     for index_sql in (
         "CREATE INDEX idx_order_status_created ON orders (status, created_at)",
         "CREATE INDEX idx_order_created_status ON orders (created_at, status)",
         "CREATE INDEX idx_order_item_order_name ON order_items (order_key, name)",
         "CREATE INDEX idx_history_order_created ON order_status_history (order_key, created_at)",
+        # TF175BC: Index tối ưu truy vấn trang chủ (banner hoạt động, SP nổi bật, SP mới nhất, danh mục)
+        "CREATE INDEX idx_banners_active_sort ON banners (is_active, sort_order)",
+        "CREATE INDEX idx_products_status_rating_sold ON products (status, rating, sold)",
+        "CREATE INDEX idx_products_status_id ON products (status, id)",
+        "CREATE INDEX idx_products_status_category ON products (status, category)",
     ):
         try:
             cursor.execute(index_sql)
@@ -723,18 +675,44 @@ def seed_initial_data(conn):
         )
         conn.commit()
 
-    # Seed vouchers mặc định nếu chưa có
+    # Nạp dữ liệu mẫu ban đầu cho vouchers và voucher_usages (TF1728C)
     try:
         cursor.execute("SELECT COUNT(*) FROM vouchers;")
         if cursor.fetchone()[0] == 0:
             cursor.execute("""
-                INSERT INTO vouchers (code, name, description, discount_type, discount_value, max_discount_amount, min_order_value, usage_limit, used_count, start_date, end_date, is_active)
+                INSERT INTO vouchers (id, code, name, description, discount_type, discount_value, max_discount_amount, min_order_value, usage_limit, used_count, start_date, end_date, is_active)
                 VALUES
-                    ('FREESHIP', 'Freeship Toàn Quốc', 'Miễn phí 100% tiền vận chuyển', 'shipping', 15000, 30000, 0, 1000, 0, NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR), 1),
-                    ('JML50K', 'Giảm 50K đơn từ 100K', 'Giảm ngay 50.000 ₫ cho đơn từ 100.000 ₫', 'fixed', 50000, NULL, 100000, 500, 0, NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR), 1),
-                    ('GIAM10', 'Giảm 10% tối đa 100K', 'Giảm 10% (tối đa 100.000 ₫)', 'percent', 10, 100000, 0, 200, 0, NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR), 1),
-                    ('VIP100K', 'Vip 100K đơn từ 1M', 'Giảm ngay 100.000 ₫ cho đơn từ 1.000.000 ₫', 'fixed', 100000, NULL, 1000000, 100, 0, NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR), 1);
+                    (1, 'FREESHIP', 'Freeship Toàn Quốc', 'Miễn phí 100% tiền vận chuyển', 'shipping', 15000, 30000, 0, 1000, 15, NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR), 1),
+                    (2, 'JML50K', 'Giảm 50K đơn từ 200K', 'Giảm ngay 50.000 ₫ cho đơn từ 200.000 ₫', 'fixed', 50000, NULL, 200000, 500, 8, NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR), 1),
+                    (3, 'GIAM10', 'Giảm 10% tối đa 100K', 'Giảm 10% (tối đa 100.000 ₫)', 'percent', 10, 100000, 100000, 300, 12, NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR), 1),
+                    (4, 'VIP100K', 'Vip 100K đơn từ 1M', 'Giảm ngay 100.000 ₫ cho đơn từ 1.000.000 ₫', 'fixed', 100000, NULL, 1000000, 100, 3, NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR), 1),
+                    (5, 'CHAOXUAN2026', 'Mừng Xuân 2026 Giảm 20%', 'Khuyến mãi năm mới giảm 20% tối đa 200.000 ₫', 'percent', 20, 200000, 300000, 200, 0, NOW(), DATE_ADD(NOW(), INTERVAL 6 MONTH), 1),
+                    (6, 'TRIAN50', 'Tri Ân Khách Hàng', 'Mã tri ân giảm 50.000 ₫ cho đơn từ 150.000 ₫', 'fixed', 50000, NULL, 150000, 250, 5, NOW(), DATE_ADD(NOW(), INTERVAL 3 MONTH), 1);
+            """)
+            conn.commit()
+
+            # Seed voucher usages mẫu
+            cursor.execute("""
+                INSERT INTO voucher_usages (voucher_id, user_id, order_key, discount_amount, order_subtotal, final_total, used_at)
+                VALUES
+                    (1, 1, 'ORD-202611-001', 15000, 185000, 170000, NOW()),
+                    (2, 1, 'ORD-202611-002', 50000, 350000, 300000, NOW());
             """)
             conn.commit()
     except Exception:
         pass
+
+    # Thêm tự động tạo order_date/index khi startup để dashboard query luôn tối ưu.
+    try:
+        cursor.execute("SHOW COLUMNS FROM orders LIKE 'order_date';")
+        if not cursor.fetchone():
+            cursor.execute("ALTER TABLE orders ADD COLUMN order_date DATE GENERATED ALWAYS AS (STR_TO_DATE(created_at, '%d/%m/%Y')) STORED")
+    except Exception:
+        pass
+    for index_sql in (
+        "CREATE INDEX idx_order_status_date ON orders (status, order_date)",
+    ):
+        try:
+            cursor.execute(index_sql)
+        except Exception:
+            pass

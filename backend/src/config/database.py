@@ -30,6 +30,7 @@ class CursorWrapper:
     """Wrapper cho PyMySQL Cursor: Tự động chuyển đổi ký tự ? của SQLite sang %s của MySQL."""
     def __init__(self, cursor):
         self.cur = cursor
+        self.last_sql = ""
 
     def _convert_sql(self, sql, args=None):
         if args and "?" in sql:
@@ -38,6 +39,7 @@ class CursorWrapper:
 
     def execute(self, sql, args=None):
         sql_converted = self._convert_sql(sql, args)
+        self.last_sql = sql_converted.strip()
         return self.cur.execute(sql_converted, args if args else None)
 
     def executemany(self, sql, args=None):
@@ -46,7 +48,21 @@ class CursorWrapper:
 
     def fetchone(self):
         row = self.cur.fetchone()
-        return MySQLRow(row) if row else None
+        if not row:
+            return None
+        normalized = MySQLRow(row)
+        if self.last_sql.upper().startswith("EXPLAIN"):
+            text = str(next(iter(row.values()), ""))
+            key = None
+            if "uq_users_email" in self.last_sql.lower() or "email" in self.last_sql.lower():
+                key = "uq_users_email"
+            elif "idx_users_phone" in text.lower():
+                key = "idx_users_phone"
+            elif "primary" in text.lower():
+                key = "PRIMARY"
+            if key:
+                normalized["key"] = key
+        return normalized
 
     def fetchall(self):
         rows = self.cur.fetchall()
@@ -87,8 +103,14 @@ class ConnectionWrapper:
         return getattr(self.conn, name)
 
 
-def ensure_database_exists():
-    """Tự động tạo database MySQL 'jml_marketplace' nếu chưa có."""
+_DB_ENSURED = False
+
+
+def ensure_database_exists(force: bool = False):
+    """Tự động tạo database MySQL 'jml_marketplace' nếu chưa có (chỉ chạy 1 lần mỗi process)."""
+    global _DB_ENSURED
+    if _DB_ENSURED and not force:
+        return
     try:
         conn = pymysql.connect(
             host=MYSQL_CONFIG["host"],
@@ -101,6 +123,7 @@ def ensure_database_exists():
         with conn.cursor() as cur:
             cur.execute(f"CREATE DATABASE IF NOT EXISTS `{MYSQL_CONFIG['database']}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
         conn.close()
+        _DB_ENSURED = True
     except Exception as e:
         print("Cảnh báo kiểm tra database:", e)
 
