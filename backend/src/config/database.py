@@ -68,6 +68,16 @@ class CursorWrapper:
         rows = self.cur.fetchall()
         return [MySQLRow(r) for r in rows]
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            self.cur.close()
+        except Exception:
+            pass
+        return False
+
     def __getattr__(self, name):
         return getattr(self.cur, name)
 
@@ -89,6 +99,16 @@ class ConnectionWrapper:
         """Bật/tắt chế độ tự động commit để quản lý Transaction thủ công."""
         if hasattr(self.conn, "autocommit"):
             self.conn.autocommit(value)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            self.conn.close()
+        except Exception:
+            pass
+        return False
 
     def commit(self):
         self.conn.commit()

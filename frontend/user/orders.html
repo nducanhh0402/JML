@@ -1391,6 +1391,23 @@
         initPage();
       });
 
+      // Tự đồng bộ trạng thái đơn mới nhất khi quay lại tab hoặc Seller vừa chuyển sang Đang vận chuyển
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && !state.loading && state.apiConnected) {
+          fetchOrders(false);
+        }
+      });
+      window.addEventListener("storage", () => {
+        if (!state.loading && state.apiConnected) fetchOrders(false);
+      });
+      setInterval(() => {
+        const detailOpen = document.getElementById("detailModal")?.classList.contains("active");
+        const cancelOpen = document.getElementById("cancelModal")?.classList.contains("active");
+        if (!document.hidden && !state.loading && state.apiConnected && !detailOpen && !cancelOpen) {
+          fetchOrders(false);
+        }
+      }, 8000);
+
       function updateTopAuthLink() {
         const link = document.getElementById("topAuthLink");
         if (!link) return;
@@ -1664,7 +1681,8 @@
             Xem chi tiết
           </button>`;
 
-        const canCancel = ["preparing", "escrow"].includes(statusKey);
+        // Chỉ cho phép hủy khi đơn còn ở trạng thái 'preparing' (Chờ xác nhận); đang vận chuyển ('shipping') không được phép hủy
+        const canCancel = statusKey === "preparing";
         const canReceive = statusKey === "shipping";
 
         if (canCancel) {
@@ -1977,7 +1995,8 @@
 
         // Render footer buttons
         const footer = document.getElementById("modalFooter");
-        const canCancel = ["preparing", "escrow"].includes(statusKey);
+        // Chỉ cho phép hủy khi đơn còn ở trạng thái 'preparing' (Chờ xác nhận); đang vận chuyển ('shipping') không được phép hủy
+        const canCancel = statusKey === "preparing";
         const canReceive = statusKey === "shipping";
 
         let footerHTML = `<button class="btn-modal-close" onclick="closeDetailModal()">
@@ -2009,7 +2028,33 @@
       // =========================================================================
       // CANCEL ORDER
       // =========================================================================
-      function openCancelModal(orderKey) {
+      async function openCancelModal(orderKey) {
+        // Kiểm tra trạng thái mới nhất từ server trước khi cho mở hộp thoại hủy
+        try {
+          const token = Auth.getToken();
+          const user = Auth.getUser();
+          const headers = { "Content-Type": "application/json" };
+          if (token) headers["Authorization"] = `Bearer ${token}`;
+          if (user && user.id) headers["X-User-Id"] = String(user.id);
+          const res = await fetch(`${API_BASE}/api/user/orders/${orderKey}`, {
+            headers,
+            signal: AbortSignal.timeout(5000),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const liveStatus = (data.order && data.order.status ? String(data.order.status) : "").toLowerCase();
+            if (liveStatus && liveStatus !== "preparing") {
+              const msg = liveStatus === "shipping"
+                ? "⚠️ Đơn hàng đã chuyển sang trạng thái Đang vận chuyển, bạn không được phép hủy!"
+                : "⚠️ Đơn hàng hiện không còn ở trạng thái có thể hủy!";
+              showToast(msg, "error");
+              closeDetailModal();
+              await fetchOrders(false);
+              return;
+            }
+          }
+        } catch (e) {}
+
         state.cancelTargetKey = orderKey;
         document.getElementById("cancelModal").classList.add("active");
       }
@@ -2046,6 +2091,7 @@
             await fetchOrders(false);
           } else {
             showToast(`❌ ${data.detail || "Không thể hủy đơn hàng!"}`, "error");
+            await fetchOrders(false);
           }
         } catch (err) {
           showToast(`⚠️ Lỗi kết nối: ${err.message}`, "error");
