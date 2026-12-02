@@ -433,26 +433,28 @@ def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Di
         except Exception:
             pass
 
-        # 10b. Ghi nhận sử dụng mã giảm giá vào `vouchers` & `voucher_usages` (TF16B8D)
+        # 10b. Ghi nhận sử dụng mã giảm giá vào `vouchers` & `voucher_usages` (hỗ trợ cả 2 mã ship + sản phẩm)
         if discount_code:
             try:
-                clean_code = str(discount_code).strip().upper()
-                cursor.execute("SELECT id, usage_limit, used_count FROM vouchers WHERE code = ? LIMIT 1;", (clean_code,))
-                v_row = cursor.fetchone()
-                if v_row:
-                    cursor.execute(
-                        "UPDATE vouchers SET used_count = used_count + 1 WHERE id = ? AND used_count < usage_limit;",
-                        (v_row["id"],),
-                    )
-                    cursor.execute("SHOW TABLES LIKE 'voucher_usages';")
-                    if cursor.fetchone():
+                codes = [c.strip().upper() for c in str(discount_code).split(",") if c.strip()]
+                cursor.execute("SHOW TABLES LIKE 'voucher_usages';")
+                has_vu_table = cursor.fetchone() is not None
+                for clean_code in codes:
+                    cursor.execute("SELECT id, usage_limit, used_count FROM vouchers WHERE code = ? LIMIT 1;", (clean_code,))
+                    v_row = cursor.fetchone()
+                    if v_row:
                         cursor.execute(
-                            """
-                            INSERT INTO voucher_usages (voucher_id, user_id, order_key, discount_amount, order_subtotal, final_total)
-                            VALUES (?, ?, ?, ?, ?, ?);
-                            """,
-                            (v_row["id"], user_id, order_key, discount_amount, items_subtotal, numeric_total),
+                            "UPDATE vouchers SET used_count = used_count + 1 WHERE id = ? AND used_count < usage_limit;",
+                            (v_row["id"],),
                         )
+                        if has_vu_table:
+                            cursor.execute(
+                                """
+                                INSERT INTO voucher_usages (voucher_id, user_id, order_key, discount_amount, order_subtotal, final_total)
+                                VALUES (?, ?, ?, ?, ?, ?);
+                                """,
+                                (v_row["id"], user_id, order_key, discount_amount, items_subtotal, numeric_total),
+                            )
             except Exception:
                 pass
 
@@ -1137,16 +1139,18 @@ def cancel_user_order(
         # 3. Kiểm tra quyền sở hữu
         check_order_ownership(dict(order), auth_info, conn=conn)
 
-        # 4. Kiểm tra trạng thái – chỉ cho hủy khi còn 'preparing' (Chờ xác nhận)
+        # 4. Kiểm tra trạng thái – chỉ cho hủy khi còn 'preparing' (Chờ xác nhận), tuyệt đối chặn khi đang vận chuyển ('shipping')
         curr_status = str(order["status"]).lower()
         if curr_status != "preparing":
-            raise HTTPException(
-                status_code=400,
-                detail=(
+            detail_msg = (
+                "Đơn hàng đã chuyển sang trạng thái Đang vận chuyển, người mua không được phép hủy!"
+                if curr_status == "shipping"
+                else (
                     f"Không thể hủy đơn hàng ở trạng thái '{curr_status}'. "
                     "Chỉ được phép hủy khi đơn đang ở trạng thái Chờ xác nhận (preparing)!"
                 )
             )
+            raise HTTPException(status_code=400, detail=detail_msg)
 
         cancel_reason = (payload.reason if payload and payload.reason else "Khách hàng hủy đơn").strip()
 

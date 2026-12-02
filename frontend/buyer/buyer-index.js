@@ -633,8 +633,8 @@ function renderHomepageBanners(banners) {
         );
         const imgUrl = escapeHomepageHtml(
           b.imageUrl ||
-            b.image_url ||
-            "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=1200&q=80",
+          b.image_url ||
+          "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=1200&q=80",
         );
         const Tag = idx === 0 ? "h1" : "h2";
         return `
@@ -660,11 +660,11 @@ function renderHomepageBanners(banners) {
   if (dotsEl) {
     dotsEl.innerHTML = hasMulti
       ? heroBanners
-          .map(
-            (_, idx) =>
-              `<div class="slider-dot ${idx === 0 ? "active" : ""}" data-index="${idx}"></div>`,
-          )
-          .join("")
+        .map(
+          (_, idx) =>
+            `<div class="slider-dot ${idx === 0 ? "active" : ""}" data-index="${idx}"></div>`,
+        )
+        .join("")
       : "";
     dotsEl.querySelectorAll(".slider-dot").forEach((dot) => {
       dot.addEventListener("click", (e) => {
@@ -1437,8 +1437,8 @@ function openProductDetail(productId) {
   const stockBadgeText = isOutOfStock
     ? "Hết hàng"
     : availableStock <= 10
-    ? `Sắp hết hàng (còn ${availableStock})`
-    : `Còn hàng (${availableStock} sẵn có)`;
+      ? `Sắp hết hàng (còn ${availableStock})`
+      : `Còn hàng (${availableStock} sẵn có)`;
   currentSelectedColor = extra.colors[0];
   currentSelectedVersion = "Bản Tiêu Chuẩn";
 
@@ -1451,9 +1451,9 @@ function openProductDetail(productId) {
   const uniqueSameCategory = Array.from(new Map(sameCategoryPool.map((p) => [p.id, p])).values()).slice(0, 4);
   const relatedCardsHtml = uniqueSameCategory.length
     ? uniqueSameCategory
-    .map((rel) => {
-      const relImg = rel.images ? rel.images[0] : rel.image;
-      return `
+      .map((rel) => {
+        const relImg = rel.images ? rel.images[0] : rel.image;
+        return `
             <div class="product-card" onclick="openProductDetail(${rel.id})">
               ${createCarouselMarkup(rel)}
               <div class="product-body">
@@ -1474,8 +1474,8 @@ function openProductDetail(productId) {
               </div>
             </div>
           `;
-    })
-    .join("")
+      })
+      .join("")
     : `<div class="section-state-box is-empty" style="min-height: 150px;"><div class="state-icon">🛍️</div><div class="state-title">Chưa có thêm sản phẩm cùng danh mục</div></div>`;
 
   detailContainer.innerHTML = `
@@ -1509,15 +1509,15 @@ function openProductDetail(productId) {
                 <!-- Thumbnail angles row -->
                 <div class="gallery-thumbs-row">
                   ${images
-                    .map(
-                      (img, idx) => `
+      .map(
+        (img, idx) => `
                     <div class="gallery-thumb-item ${idx === 0 ? "active" : ""}" onclick="switchDetailImage(${idx}, '${img}', '${angles[idx] || "Góc " + (idx + 1)}')">
                       <img src="${img}" alt="${angles[idx]}">
                       <span>${angles[idx] || "Ảnh " + (idx + 1)}</span>
                     </div>
                   `,
-                    )
-                    .join("")}
+      )
+      .join("")}
                 </div>
 
                 <!-- Trust Guarantees Box -->
@@ -1597,15 +1597,15 @@ function openProductDetail(productId) {
                   </div>
                   <div class="variant-options">
                     ${extra.colors
-                      .map(
-                        (c, i) => `
+      .map(
+        (c, i) => `
                       <button class="variant-btn ${i === 0 ? "active" : ""}" onclick="selectVariant(this, 'selectedColorLabel', '${c}')">
                         <span class="color-dot" style="background: ${i === 0 ? "#111827" : i === 1 ? "#94a3b8" : "#cbd5e1"};"></span>
                         ${c}
                       </button>
                     `,
-                      )
-                      .join("")}
+      )
+      .join("")}
                   </div>
                 </div>
 
@@ -1691,15 +1691,15 @@ function openProductDetail(productId) {
                 <table class="spec-table">
                   <tbody>
                     ${extra.specs
-                      .map(
-                        (sp) => `
+      .map(
+        (sp) => `
                       <tr>
                         <td class="spec-key">${sp.key}</td>
                         <td class="spec-val">${sp.val}</td>
                       </tr>
                     `,
-                      )
-                      .join("")}
+      )
+      .join("")}
                   </tbody>
                 </table>
               </div>
@@ -2200,7 +2200,7 @@ function getLoggedInHeaderUser() {
     try {
       const parsed = JSON.parse(rawCust);
       if (parsed && (parsed.full_name || parsed.username)) return parsed;
-    } catch (e) {}
+    } catch (e) { }
   }
   return null;
 }
@@ -2284,7 +2284,7 @@ async function addToCart(title, price, image, shopName = "") {
           quantity: 1,
         }),
       });
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // Bật Toast notification
@@ -2633,7 +2633,7 @@ function openCheckoutModal() {
         document.getElementById("checkoutBuyerPhone").value = u.phone;
       if (u.address)
         document.getElementById("checkoutBuyerAddress").value = u.address;
-    } catch (e) {}
+    } catch (e) { }
   }
 
   updateCheckoutTotals();
@@ -2860,7 +2860,7 @@ async function confirmCheckoutOrder(e) {
       const errData = await res.json();
       alert(
         "❌ TÀI KHOẢN ĐÃ BỊ KHÓA!\n\n" +
-          (errData.detail || "Tài khoản này đã bị Ban Quản Trị Sàn khóa."),
+        (errData.detail || "Tài khoản này đã bị Ban Quản Trị Sàn khóa."),
       );
       return;
     }
@@ -2877,8 +2877,8 @@ async function confirmCheckoutOrder(e) {
     if (bannedList.includes(phone) || bannedList.includes(name)) {
       alert(
         "❌ TÀI KHOẢN ĐÃ BỊ KHÓA!\n\nSố điện thoại/Tài khoản (" +
-          phone +
-          ") đã bị Ban Quản Trị Sàn tạm khóa.",
+        phone +
+        ") đã bị Ban Quản Trị Sàn tạm khóa.",
       );
       return;
     }
@@ -2983,7 +2983,7 @@ async function loadUserOrdersList() {
       renderUserOrders(data.orders || []);
       return;
     }
-  } catch (err) {}
+  } catch (err) { }
 
   // Fallback từ localStorage
   const localOrders = JSON.parse(localStorage.getItem("JML_ORDERS") || "[]");
@@ -3042,6 +3042,11 @@ function renderUserOrders(orders) {
         badgeBg = "#ecfdf5";
         badgeColor = "#059669";
         badgeBorder = "#a7f3d0";
+      } else if (o.status === "cancelled") {
+        badgeText = "✕ Đã hủy đơn hàng";
+        badgeBg = "#f1f5f9";
+        badgeColor = "#64748b";
+        badgeBorder = "#cbd5e1";
       } else if (o.status === "dispute" || badgeText.includes("tranh chấp")) {
         badgeText = "⚠️ Đang xử lý khiếu nại";
         badgeBg = "#fef2f2";
@@ -3073,8 +3078,8 @@ function renderUserOrders(orders) {
               <!-- Order Items List -->
               <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
                 ${(o.items || [])
-                  .map(
-                    (it) => `
+          .map(
+            (it) => `
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px;">
                     <div style="min-width: 0;">
                       <p style="font-weight: 700; color: #1e293b; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${it.name}</p>
@@ -3083,8 +3088,8 @@ function renderUserOrders(orders) {
                     <span style="font-weight: 700; color: #0f172a; white-space: nowrap;">${it.subtotal || it.price}</span>
                   </div>
                 `,
-                  )
-                  .join("")}
+          )
+          .join("")}
               </div>
 
               <!-- Order Footer -->
@@ -3096,26 +3101,25 @@ function renderUserOrders(orders) {
                     <strong style="font-size: 15px; color: #e11d48; font-weight: 800;">${o.total}</strong>
                   </div>
                   <!-- Duy Nhất 1 Nút Xác Nhận Ở Chân Đơn Hàng -->
-                  ${
-                    o.status === "shipping" ||
-                    (o.escrow_badge && o.escrow_badge.includes("vận chuyển"))
-                      ? `
+                  ${o.status === "shipping" ||
+          (o.escrow_badge && o.escrow_badge.includes("vận chuyển"))
+          ? `
                     <button onclick="handleUserConfirmReceived(this, '${o.order_key}')" style="padding: 7px 16px; border-radius: 8px; border: none; background: #16a34a; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; box-shadow: 0 2px 6px rgba(22,163,74,0.3); display: inline-flex; align-items: center; gap: 5px;">
                       <span>✓ Đã Nhận Được Hàng</span>
                     </button>
                   `
-                      : o.status === "delivered" || o.status === "released"
-                        ? `
+          : o.status === "delivered" || o.status === "released"
+            ? `
                     <span style="padding: 4px 10px; border-radius: 6px; background: #ecfdf5; color: #15803d; font-weight: 700; font-size: 11px; border: 1px solid #bbf7d0;">
                       ✓ Đã nhận hàng thành công
                     </span>
                   `
-                        : `
+            : `
                     <span style="padding: 4px 10px; border-radius: 6px; background: #fef3c7; color: #b45309; font-weight: 600; font-size: 11px;">
                       Chờ shop gửi hàng
                     </span>
                   `
-                  }
+        }
                 </div>
               </div>
             </div>
@@ -3168,7 +3172,7 @@ async function handleUserConfirmReceived(arg1, arg2) {
         method: "PUT",
       },
     );
-  } catch (e) {}
+  } catch (e) { }
 }
 
 // --------------------------------------------------------------------------
@@ -3465,11 +3469,11 @@ function cvSetLoading(show) {
 
 // ─── Render toàn bộ giỏ hàng ───
 function cvRender() {
-  const list   = document.getElementById('cartViewList');
-  const empty  = document.getElementById('cartViewEmpty');
+  const list = document.getElementById('cartViewList');
+  const empty = document.getElementById('cartViewEmpty');
   const clrBtn = document.getElementById('cartClearAllBtn');
-  const ckBtn  = document.getElementById('cvCheckoutBtn');
-  const pill   = document.getElementById('cartViewCountPill');
+  const ckBtn = document.getElementById('cvCheckoutBtn');
+  const pill = document.getElementById('cartViewCountPill');
 
   if (!list) return;
 
@@ -3477,19 +3481,19 @@ function cvRender() {
   if (pill) pill.textContent = cartItems.length;
 
   if (cartItems.length === 0) {
-    list.style.display   = 'none';
-    empty.style.display  = 'block';
+    list.style.display = 'none';
+    empty.style.display = 'block';
     if (clrBtn) clrBtn.style.display = 'none';
-    if (ckBtn)  ckBtn.disabled = true;
+    if (ckBtn) ckBtn.disabled = true;
     cvUpdateSummary();
     updateCartDisplay(); // sync badge header
     return;
   }
 
   empty.style.display = 'none';
-  list.style.display  = 'block';
+  list.style.display = 'block';
   if (clrBtn) clrBtn.style.display = 'flex';
-  if (ckBtn)  ckBtn.disabled = false;
+  if (ckBtn) ckBtn.disabled = false;
 
   list.innerHTML = cartItems.map((item, idx) => `
     <div class="cv-cart-item" id="cv-item-${idx}">
@@ -3503,8 +3507,8 @@ function cvRender() {
         <div class="cv-item-title" title="${escHtml(item.title)}">${escHtml(item.title)}</div>
         <div class="cv-item-price">${formatCurrency(item.price)}</div>
         ${item.originalPrice && item.originalPrice > item.price
-          ? `<div class="cv-item-orig">${formatCurrency(item.originalPrice)}</div>`
-          : ''}
+      ? `<div class="cv-item-orig">${formatCurrency(item.originalPrice)}</div>`
+      : ''}
       </div>
       <div class="cv-item-actions">
         <div class="cv-qty-ctrl">
@@ -3531,20 +3535,20 @@ function cvRender() {
 }
 
 function escHtml(str) {
-  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 // ─── Tổng tiền tức thì ───
 function cvUpdateSummary() {
-  const totalQty  = cartItems.reduce((s, it) => s + (it.qty || 1), 0);
-  const subtotal  = cartItems.reduce((s, it) => s + it.price * (it.qty || 1), 0);
+  const totalQty = cartItems.reduce((s, it) => s + (it.qty || 1), 0);
+  const subtotal = cartItems.reduce((s, it) => s + it.price * (it.qty || 1), 0);
   const origTotal = cartItems.reduce((s, it) => s + (it.originalPrice || it.price) * (it.qty || 1), 0);
-  const savings   = Math.max(0, origTotal - subtotal);
+  const savings = Math.max(0, origTotal - subtotal);
 
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  setTxt('cvSummaryCount',   totalQty);
+  setTxt('cvSummaryCount', totalQty);
   setTxt('cvSummarySubtotal', formatCurrency(subtotal));
-  setTxt('cvSummaryTotal',    formatCurrency(subtotal));
+  setTxt('cvSummaryTotal', formatCurrency(subtotal));
 
   const svRow = document.getElementById('cvSavingsRow');
   if (svRow) svRow.style.display = savings > 0 ? 'flex' : 'none';
@@ -3570,7 +3574,7 @@ async function cvChangeQty(idx, delta) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: user.id, product_id: item.id, quantity: newQty })
       });
-    } catch(e) { console.log('API qty update failed:', e); }
+    } catch (e) { console.log('API qty update failed:', e); }
   }
 }
 
@@ -3595,7 +3599,7 @@ async function cvDoRemove(idx) {
   if (cvApiOnline && item.cartItemId) {
     try {
       await fetch(`${API_BASE}/api/cart/items/${item.cartItemId}`, { method: 'DELETE' });
-    } catch(e) {}
+    } catch (e) { }
   }
   cartItems.splice(idx, 1);
   localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
@@ -3623,7 +3627,7 @@ async function cvDoClearAll() {
           await fetch(`${API_BASE}/api/cart/${data.cart.id}/clear`, { method: 'DELETE' });
         }
       }
-    } catch(e) {}
+    } catch (e) { }
   }
   cartItems = [];
   localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
@@ -3655,7 +3659,7 @@ async function cartViewCheckout() {
           return;
         }
       }
-    } catch(e) {}
+    } catch (e) { }
   }
 
   // Mở modal checkout hiện có
