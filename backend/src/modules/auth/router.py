@@ -43,15 +43,34 @@ def auth_login(payload: LoginRequest):
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    # Tìm user theo username, phone hoặc email (KHÔNG so sánh password ở SQL)
-    identifier = payload.username.strip()
+    # Kiểm tra nghiêm ngặt: KHÔNG cho phép dấu cách thừa đầu/cuối/giữa ở cả tài khoản và mật khẩu
+    raw_identifier = payload.username
+    raw_password = payload.password
+
+    if not raw_identifier or not raw_password or any(ch.isspace() for ch in raw_identifier) or any(ch.isspace() for ch in raw_password):
+        conn.close()
+        raise HTTPException(
+            status_code=401,
+            detail="Tài khoản, email, số điện thoại hoặc mật khẩu không chính xác!"
+        )
+
     cursor.execute("""
         SELECT * FROM users
         WHERE username = ?
            OR phone = ?
            OR (email IS NOT NULL AND email != '' AND LOWER(email) = LOWER(?));
-    """, (identifier, identifier, identifier))
-    user_row = cursor.fetchone()
+    """, (raw_identifier, raw_identifier, raw_identifier))
+    candidates = cursor.fetchall()
+
+    # So khớp chính xác từng ký tự trong Python (tránh MySQL collation ai_ci bỏ qua dấu/hoa-thường/khoảng trắng)
+    user_row = None
+    for cand in candidates:
+        db_user = cand.get("username") or ""
+        db_phone = cand.get("phone") or ""
+        db_email = cand.get("email") or ""
+        if raw_identifier == db_user or raw_identifier == db_phone or (db_email and raw_identifier.lower() == db_email.lower() and "@" in raw_identifier):
+            user_row = cand
+            break
 
     if not user_row:
         conn.close()
@@ -60,15 +79,14 @@ def auth_login(payload: LoginRequest):
             detail="Tài khoản, email, số điện thoại hoặc mật khẩu không chính xác!"
         )
 
-    # Kiểm tra mật khẩu đã băm bằng bcrypt
+    # Kiểm tra mật khẩu chính xác đến từng ký tự (KHÔNG .strip() mật khẩu)
     stored_password = user_row["password"]
     password_valid = False
 
-    # Hỗ trợ cả mật khẩu đã băm (bcrypt) và mật khẩu cũ (plain text ở chế độ dev)
     if stored_password.startswith(("$2b$", "$2a$", "$2y$")):
-        password_valid = verify_password(payload.password.strip(), stored_password)
+        password_valid = verify_password(raw_password, stored_password)
     elif not is_production():
-        password_valid = (payload.password.strip() == stored_password)
+        password_valid = (raw_password == stored_password)
     else:
         password_valid = False
 
@@ -79,13 +97,21 @@ def auth_login(payload: LoginRequest):
             detail="Tài khoản, email, số điện thoại hoặc mật khẩu không chính xác!"
         )
 
-    # Lấy hạng thành viên nếu là khách hàng
+    # Tính hạng thành viên (Đồng / Bạc / Vàng / Kim Cương) dựa trên tổng tiền đã mua thực tế
     cust_rank = "Đồng"
-    if user_row["phone"]:
-        cursor.execute("SELECT `rank` FROM customers WHERE phone = ?;", (user_row["phone"],))
-        c_row = cursor.fetchone()
-        if c_row and c_row["rank"]:
-            cust_rank = c_row["rank"]
+    total_spent = 0
+    try:
+        from backend.src.modules.user.router import compute_user_membership
+        mem = compute_user_membership(cursor, user_row["id"], user_row["phone"], sync_db=True)
+        conn.commit()
+        cust_rank = mem["rank"]
+        total_spent = mem["total_spent"]
+    except Exception:
+        if user_row["phone"]:
+            cursor.execute("SELECT `rank` FROM customers WHERE phone = ?;", (user_row["phone"],))
+            c_row = cursor.fetchone()
+            if c_row and c_row["rank"]:
+                cust_rank = c_row["rank"]
 
     conn.close()
 
@@ -115,6 +141,7 @@ def auth_login(payload: LoginRequest):
             "shop_name": user_row["shop_name"] or "",
             "cust_key": user_row["cust_key"] or "",
             "rank": cust_rank,
+            "total_spent": total_spent,
         }
     }
 

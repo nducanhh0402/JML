@@ -45,13 +45,14 @@ async function syncWithFastAPI() {
 
     try {
         const authHdrs = getAdminAuthHeaders();
-        const [ordersRes, custRes, prodsRes, metricsRes, shopsRes, pendingRes] = await Promise.all([
+        const [ordersRes, custRes, prodsRes, metricsRes, shopsRes, pendingRes, mallAppsRes] = await Promise.all([
             fetch(`${API_BASE_URL}/api/admin/orders?limit=100`, { headers: authHdrs }),
             fetch(`${API_BASE_URL}/api/admin/customers`, { headers: authHdrs }),
             fetch(`${API_BASE_URL}/api/products`),
             fetch(`${API_BASE_URL}/api/admin/metrics`, { headers: authHdrs }),
             fetch(`${API_BASE_URL}/api/admin/shops`, { headers: authHdrs }),
-            fetch(`${API_BASE_URL}/api/admin/products/pending`, { headers: authHdrs })
+            fetch(`${API_BASE_URL}/api/admin/products/pending`, { headers: authHdrs }),
+            fetch(`${API_BASE_URL}/api/admin/mall-applications`, { headers: authHdrs })
         ]);
 
         // Nếu token hết hạn hoặc thiếu quyền -> chuyển về trang đăng nhập
@@ -64,8 +65,7 @@ async function syncWithFastAPI() {
         }
 
         if (ordersRes.status === 403 || custRes.status === 403 || shopsRes.status === 403) {
-            alert('⛔ Truy cập bị từ chối! Tài khoản không có vai trò Quản trị viên (Admin).');
-            window.location.href = '../user/index.html?error=forbidden';
+            window.location.replace('../auth/index.html?redirect=admin&error=forbidden');
             return;
         }
 
@@ -99,6 +99,11 @@ async function syncWithFastAPI() {
                 pendingProds = pendingData.pending_products || [];
             }
             renderPendingProducts(pendingProds);
+
+            if (mallAppsRes && mallAppsRes.ok) {
+                const mallAppsData = await mallAppsRes.json();
+                renderMallApplications(mallAppsData.applications || []);
+            }
 
             if (badge) {
                 badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>Hệ thống Đã Kết Nối</span>`;
@@ -502,16 +507,105 @@ function handleHashRouting() {
 // =============================================================================
 // XÁC THỰC QUẢN TRỊ VIÊN TRỰC TIẾP TRÊN TRANG ADMIN (IN-PAGE ADMIN AUTH)
 // =============================================================================
+function renderMallApplications(apps) {
+    const kycContainer = document.getElementById('kycContainer');
+    const kycCountEl = document.getElementById('kycHeaderCount');
+    const pendingApps = (apps || []).filter(a => a.status === 'pending');
+
+    if (kycCountEl) {
+        kycCountEl.textContent = `${pendingApps.length} chờ duyệt`;
+    }
+    if (!kycContainer) return;
+
+    if (pendingApps.length === 0) {
+        kycContainer.innerHTML = `
+            <div class="col-span-full py-10 text-center bg-white rounded-xl border border-neutral-200 text-neutral-400 text-xs">
+                Hiện không có hồ sơ đăng ký JML Mall nào đang chờ xét duyệt.
+            </div>
+        `;
+        return;
+    }
+
+    kycContainer.innerHTML = pendingApps.map(app => `
+        <div class="bg-white rounded-xl border border-neutral-200 shadow-sm p-5 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-neutral-900 text-sm">${app.shop_name}</span>
+                        <span class="px-2 py-0.5 rounded bg-red-50 text-red-600 text-[10px] font-bold">ĐĂNG KÝ JML MALL</span>
+                    </div>
+                    <p class="text-[11px] text-neutral-500 mt-0.5">Mã Shop: <span class="font-mono">${app.shop_key}</span> • Nộp lúc: ${app.created_at || 'Mới'}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${app.auto_submitted ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}">
+                    ${app.auto_submitted ? '⚡ Hệ thống tự động nộp' : '📄 Shop nộp hồ sơ'}
+                </span>
+            </div>
+            <div class="text-xs text-neutral-600 bg-neutral-50 rounded-lg p-3 space-y-1 border border-neutral-100">
+                <div><strong>Mã số thuế:</strong> ${app.tax_code || '—'}</div>
+                <div><strong>Giấy phép KD:</strong> ${app.business_license || '—'}</div>
+                <div><strong>Chứng nhận thương hiệu:</strong> ${app.brand_cert || '—'}</div>
+                ${app.note ? `<div class="text-neutral-500 italic pt-1">${app.note}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+                <button onclick="approveMallApplication(${app.id}, '${String(app.shop_name || '').replace(/'/g, "\\'")}')" class="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors">
+                    ✓ Duyệt lên JML Mall
+                </button>
+                <button onclick="rejectMallApplication(${app.id}, '${String(app.shop_name || '').replace(/'/g, "\\'")}')" class="py-2 px-3 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-xs font-semibold transition-colors">
+                    ✕ Từ chối
+                </button>
+            </div>
+        </div>
+    `).join('');
+}
+
+async function approveMallApplication(appId, shopName) {
+    if (!confirm(`Xác nhận duyệt hồ sơ và nâng hạng "${shopName}" lên JML MALL?`)) return;
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/admin/mall-applications/${appId}/approve`, {
+            method: 'PUT',
+            headers: getAdminAuthHeaders()
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            alert(data.detail || 'Không thể duyệt hồ sơ JML Mall!');
+            return;
+        }
+        alert(`✅ ${data.message}`);
+        await syncWithFastAPI();
+    } catch (e) {
+        alert('❌ Lỗi kết nối máy chủ khi duyệt hồ sơ JML Mall!');
+    }
+}
+
+async function rejectMallApplication(appId, shopName) {
+    if (!confirm(`Từ chối hồ sơ đăng ký JML Mall của "${shopName}"?`)) return;
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/admin/mall-applications/${appId}/reject`, {
+            method: 'PUT',
+            headers: getAdminAuthHeaders()
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            alert(data.detail || 'Không thể từ chối hồ sơ!');
+            return;
+        }
+        alert(data.message);
+        await syncWithFastAPI();
+    } catch (e) {
+        alert('❌ Lỗi kết nối máy chủ!');
+    }
+}
+
 function checkAdminAuthSession() {
     // 1. Kiểm tra qua module Auth RBAC (TF16DCF)
     if (window.Auth) {
-        if (!Auth.requireAdmin({ loginUrl: '../auth/index.html', forbiddenRedirect: '../user/index.html' })) {
+        if (!Auth.requireAdmin({ loginUrl: '../auth/index.html', forbiddenRedirect: '../auth/index.html' })) {
             return false;
         }
     } else {
         const rawAdmin = localStorage.getItem('JML_ADMIN_USER') || localStorage.getItem('JML_AUTH_USER');
         if (!rawAdmin) {
-            window.location.href = '../auth/index.html?redirect=admin&error=unauthorized';
+            window.location.replace('../auth/index.html?redirect=admin&error=unauthorized');
             return false;
         }
     }
@@ -542,8 +636,13 @@ async function handleAdminLoginSubmit(e) {
     const alertEl = document.getElementById('adminAuthAlert');
     alertEl.classList.add('hidden');
 
-    const username = document.getElementById('adminLoginUser').value.trim();
+    const username = document.getElementById('adminLoginUser').value;
     const password = document.getElementById('adminLoginPass').value;
+    if (/\s/.test(username) || /\s/.test(password)) {
+        alertEl.textContent = '❌ Tên đăng nhập và mật khẩu không được chứa dấu cách (phải đúng từng ký tự)!';
+        alertEl.className = 'mb-4 p-3 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-200 block';
+        return;
+    }
 
     try {
         const res = await fetch(`${API_BASE_URL}/api/auth/login`, {

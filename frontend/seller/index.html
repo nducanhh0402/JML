@@ -356,12 +356,9 @@ tailwind.config = {
                         <input id="profileShopName" type="text" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Phân Hạng Gian Hàng</label>
-                        <select id="profileShopBadge" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
-                            <option value="JML MALL">JML Mall (Chính hãng)</option>
-                            <option value="YÊU THÍCH+">Shop Yêu Thích+ (Uy tín)</option>
-                            <option value="TIÊU CHUẨN">Shop Tiêu Chuẩn (Cá nhân)</option>
-                        </select>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Phân Hạng Gian Hàng (Hệ thống tự động xét duyệt)</label>
+                        <input id="profileShopBadge" type="text" disabled readonly class="w-full bg-slate-100 border border-slate-200 rounded-lg px-3.5 py-2 text-xs font-bold text-slate-600 cursor-not-allowed">
+                        <p class="text-[11px] text-slate-500 mt-1">🔒 Mục phân loại gian hàng không được tùy chỉnh thủ công. Từ Shop lên <strong>Shop Yêu Thích+</strong> hệ thống tự động duyệt; lên <strong>JML Mall</strong> hệ thống tự động nộp hồ sơ đăng ký để Admin xét duyệt.</p>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Thông Tin Liên Hệ & Địa Chỉ Kho Lấy Hàng *</label>
@@ -371,6 +368,41 @@ tailwind.config = {
                         Lưu
                     </button>
                 </form>
+
+                <!-- Lộ trình nâng hạng Gian hàng tự động & Hồ sơ JML Mall -->
+                <div id="shopTierUpgradeCard" class="max-w-xl bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-900">🏆 Lộ Trình Xét Duyệt Gian Hàng Tự Động</h2>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Hệ thống tự động đánh giá dựa trên đơn hàng hợp lệ & doanh thu thực tế.</p>
+                        </div>
+                        <span id="profileTierStatusPill" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">TIÊU CHUẨN</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div class="p-3.5 rounded-lg bg-orange-50/70 border border-orange-200">
+                            <div class="font-bold text-orange-800">1. Shop → Shop Yêu Thích+</div>
+                            <p class="text-[11px] text-orange-700 mt-1">Hệ thống <strong>tự động duyệt</strong> ngay khi đạt ≥ 3 đơn hợp lệ hoặc doanh thu ≥ 5.000.000 ₫.</p>
+                            <div id="tierFavProgress" class="mt-2 text-[11px] font-semibold text-slate-700">Đang kiểm tra...</div>
+                        </div>
+                        <div class="p-3.5 rounded-lg bg-red-50/70 border border-red-200">
+                            <div class="font-bold text-red-800">2. Lên Shop JML Mall</div>
+                            <p class="text-[11px] text-red-700 mt-1">Hệ thống <strong>tự động nộp hồ sơ đăng ký</strong> cho Admin KYC khi đạt ≥ 5 đơn hoặc ≥ 20.000.000 ₫.</p>
+                            <div id="tierMallStatus" class="mt-2 text-[11px] font-semibold text-slate-700">Chưa nộp hồ sơ</div>
+                        </div>
+                    </div>
+
+                    <div id="mallManualSubmitWrap" class="hidden pt-3 border-t border-slate-100 space-y-2.5">
+                        <div class="text-xs font-bold text-slate-800">📄 Bổ sung / Nộp hồ sơ đăng ký JML Mall (gửi Admin xét duyệt)</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                            <input id="mallTaxCode" type="text" placeholder="Mã số thuế doanh nghiệp" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                            <input id="mallBrandCert" type="text" placeholder="Link / Số chứng nhận thương hiệu" class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                        </div>
+                        <button type="button" onclick="handleSubmitMallApplication()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg text-xs">
+                            Nộp Hồ Sơ Đăng Ký JML Mall
+                        </button>
+                    </div>
+                </div>
             </section>
 
         </main>
@@ -379,9 +411,9 @@ tailwind.config = {
     <!-- =====================================================================
          MODAL: ĐĂNG SẢN PHẨM MỚI LÊN KỆ (CHỦ SHOP)
          ===================================================================== -->
-    <div id="sellerAddProductModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200">
-            <div class="p-5 bg-gradient-to-r from-orange-500 to-red-600 text-white flex items-center justify-between">
+    <div id="sellerAddProductModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl border border-slate-200 my-auto max-h-[92vh] flex flex-col">
+            <div class="p-5 bg-gradient-to-r from-orange-500 to-red-600 text-white flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2.5">
                     <i data-lucide="package-plus" class="w-5 h-5"></i>
                     <h3 class="font-bold text-base">Đăng Sản Phẩm Mới Lên Sàn</h3>
@@ -391,7 +423,7 @@ tailwind.config = {
                 </button>
             </div>
 
-            <form onsubmit="handleSellerAddProduct(event)" class="p-6 space-y-4 text-xs">
+            <form onsubmit="handleSellerAddProduct(event)" class="p-6 space-y-4 text-xs overflow-y-auto">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Tên sản phẩm đăng bán *</label>
                     <input id="spTitle" type="text" required placeholder="VD: Tai nghe Bluetooth Sony WF-1000XM5 Chính Hãng" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
@@ -424,10 +456,40 @@ tailwind.config = {
                     </div>
                 </div>
 
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Link ảnh sản phẩm (URL)</label>
-                    <input id="spImage" type="url" value="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500">
+                <!-- Bắt buộc tối thiểu 5 ảnh sản phẩm -->
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="font-bold text-slate-800">Hình ảnh sản phẩm (Bắt buộc từ 5 ảnh trở lên) *</label>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="fillSampleFiveImages()" class="px-2 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-[11px]">⚡ Mẫu 5 ảnh</button>
+                            <button type="button" onclick="addProductImageInput()" class="px-2 py-1 rounded bg-orange-100 text-orange-700 hover:bg-orange-200 font-semibold text-[11px]">+ Thêm ảnh</button>
+                        </div>
+                    </div>
+                    <div id="spImagesList" class="space-y-1.5">
+                        <input type="url" required placeholder="Ảnh 1 (Chính diện) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <input type="url" required placeholder="Ảnh 2 (Góc nghiêng) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <input type="url" required placeholder="Ảnh 3 (Cận cảnh) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <input type="url" required placeholder="Ảnh 4 (Thực tế) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        <input type="url" required placeholder="Ảnh 5 (Chi tiết hộp) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+                    <p id="spImagesCountHint" class="text-[11px] text-slate-500">Cần nhập đủ ít nhất 5 link ảnh hợp lệ để đăng sản phẩm.</p>
                 </div>
+
+                <!-- Video giới thiệu sản phẩm 30 giây (Bắt buộc đối với Shop Mall) -->
+                <div id="spVideoSection" class="p-3.5 rounded-xl bg-red-50/60 border border-red-200 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label id="spVideoLabel" class="font-bold text-red-800">🎬 Video giới thiệu sản phẩm 30 giây (Bắt buộc với JML Mall)</label>
+                        <button type="button" onclick="fillSampleMallVideo()" class="px-2 py-1 rounded bg-red-100 text-red-700 hover:bg-red-200 font-semibold text-[11px]">⚡ Video mẫu 15s</button>
+                    </div>
+                    <input id="spVideoUrl" type="url" placeholder="Link video MP4 giới thiệu sản phẩm (tối đa 30 giây)" class="w-full bg-white border border-red-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-red-500">
+                    <div class="flex items-center gap-2">
+                        <label class="text-[11px] text-slate-600 shrink-0">Hoặc chọn file video (≤ 30s):</label>
+                        <input id="spVideoFile" type="file" accept="video/*" onchange="handleSellerVideoFileSelect(this)" class="text-[11px] text-slate-600 w-full">
+                    </div>
+                    <p id="spVideoDurationHint" class="text-[11px] text-red-700">Riêng gian hàng JML Mall bắt buộc phải có 1 video giới thiệu sản phẩm có thời lượng tối đa 30 giây.</p>
+                </div>
+
+                <div id="spAddProductError" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 font-semibold"></div>
 
                 <label class="flex items-center gap-2.5 p-3 rounded-lg bg-orange-50 border border-orange-200 cursor-pointer">
                     <input id="spFlashSale" type="checkbox" class="w-4 h-4 accent-orange-600 rounded">
@@ -578,11 +640,12 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
         }, 5000);
 
         function loadSellerSession() {
-            const rawSeller = localStorage.getItem('JML_SELLER_USER') || localStorage.getItem('JML_AUTH_USER');
-            if (rawSeller) {
+            const token = (window.Auth && Auth.getToken()) || localStorage.getItem('JML_ACCESS_TOKEN') || localStorage.getItem('access_token');
+            const rawSeller = localStorage.getItem('JML_AUTH_USER') || localStorage.getItem('JML_SELLER_USER');
+            if (rawSeller && token) {
                 try {
                     const parsed = JSON.parse(rawSeller);
-                    if (parsed && parsed.role === 'seller') {
+                    if (parsed && (parsed.role === 'seller' || parsed.role === 'admin')) {
                         currentSellerUser = parsed;
                         return true;
                     }
@@ -593,7 +656,7 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
         }
 
         function openSellerAuthModal() {
-            window.location.href = '../auth/index.html?redirect=seller';
+            window.location.replace('../auth/index.html?redirect=seller');
         }
 
         function closeSellerAuthModal() {
@@ -606,8 +669,13 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
             const alertEl = document.getElementById('sellerAuthAlert');
             alertEl.classList.add('hidden');
 
-            const username = document.getElementById('sellerLoginUser').value.trim();
+            const username = document.getElementById('sellerLoginUser').value;
             const password = document.getElementById('sellerLoginPass').value;
+            if (/\s/.test(username) || /\s/.test(password)) {
+                alertEl.textContent = '❌ Tên đăng nhập và mật khẩu không được chứa dấu cách (phải đúng từng ký tự)!';
+                alertEl.className = 'mb-4 p-3 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-200 block';
+                return;
+            }
 
             try {
                 const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
@@ -623,7 +691,12 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                 }
 
                 currentSellerUser = data.user;
-                localStorage.setItem('JML_SELLER_USER', JSON.stringify(data.user));
+                if (window.Auth) {
+                    Auth.setSession(data.user, data.access_token);
+                } else {
+                    localStorage.setItem('JML_SELLER_USER', JSON.stringify(data.user));
+                    localStorage.setItem('JML_AUTH_USER', JSON.stringify(data.user));
+                }
                 loadSellerSession();
                 await syncSellerDashboard();
                 closeSellerAuthModal();
@@ -636,17 +709,14 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
 
         function handleSellerLogout() {
             if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi Kênh Người Bán?')) {
-                if (window.Auth) {
-                    Auth.logout(false);
-                } else {
-                    localStorage.removeItem('JML_SELLER_USER');
-                    localStorage.removeItem('JML_AUTH_USER');
-                }
                 currentSellerUser = null;
                 currentShopData = null;
-                loadSellerSession();
-                syncSellerDashboard();
-                openSellerAuthModal('login');
+                if (window.Auth) {
+                    Auth.logout('../auth/index.html?redirect=seller&message=logged_out');
+                } else {
+                    localStorage.clear();
+                    window.location.replace('../auth/index.html?redirect=seller&message=logged_out');
+                }
             }
         }
 
@@ -715,11 +785,12 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                         document.getElementById('headerShopName').textContent = currentShopData.name;
                     }
 
-                    // Fill profile form
+                    // Fill profile form (Phân hạng gian hàng chỉ đọc, không được tùy chỉnh)
                     document.getElementById('profileShopKey').value = currentShopData.shop_key;
                     document.getElementById('profileShopName').value = currentShopData.name;
-                    document.getElementById('profileShopBadge').value = currentShopData.badge;
+                    document.getElementById('profileShopBadge').value = currentShopData.badge || 'TIÊU CHUẨN';
                     document.getElementById('profileShopMeta').value = currentShopData.meta;
+                    renderShopTierUpgradeCard(currentShopData);
                 }
 
                 // Update Metrics
@@ -775,7 +846,9 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                     <td class="py-3 px-4 font-semibold text-slate-700">${p.stock}</td>
                     <td class="py-3 px-4 text-slate-600">${p.sold}</td>
                     <td class="py-3 px-4">
-                        ${p.status === 'pending'
+                        ${p.status === 'locked'
+                            ? '<span class="px-2 py-0.5 bg-slate-200 text-slate-700 rounded font-bold text-[11px]">🔒 Đang khóa (Tạm ngưng bán)</span>'
+                            : p.status === 'pending'
                             ? '<span class="px-2 py-0.5 bg-amber-100 text-amber-800 rounded font-bold text-[11px] animate-pulse">⏳ Chờ duyệt</span>'
                             : p.status === 'rejected'
                             ? '<span class="px-2 py-0.5 bg-red-100 text-red-700 rounded font-bold text-[11px]">✕ Từ chối</span>'
@@ -783,10 +856,15 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                             ? '<span class="px-2 py-0.5 bg-amber-100 text-amber-800 rounded font-bold text-[11px]">⚡ Flash Sale</span>'
                             : '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded font-medium text-[11px]">✓ Đang bán</span>'}
                     </td>
-                    <td class="py-3 px-4 text-right">
-                        <button onclick="deleteSellerProduct(${p.id}, '${p.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg font-semibold">
-                            Xóa SP
-                        </button>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button onclick="toggleSellerProductLock(${p.id}, ${p.status === 'locked' ? 'true' : 'false'}, '${p.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg font-semibold border ${p.status === 'locked' ? 'border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100' : 'border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100'}">
+                                ${p.status === 'locked' ? '🔓 Mở khóa' : '🔒 Khóa SP'}
+                            </button>
+                            <button onclick="deleteSellerProduct(${p.id}, '${p.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg font-semibold">
+                                Xóa SP
+                            </button>
+                        </div>
                     </td>
                 </tr>
             `).join('');
@@ -930,7 +1008,91 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
             syncSellerDashboard();
         }
 
+        let selectedSellerVideoDuration = null;
+        let selectedSellerVideoDataUrl = '';
+
+        function renderShopTierUpgradeCard(shop) {
+            const pill = document.getElementById('profileTierStatusPill');
+            const favEl = document.getElementById('tierFavProgress');
+            const mallEl = document.getElementById('tierMallStatus');
+            const manualWrap = document.getElementById('mallManualSubmitWrap');
+            if (!shop || !pill) return;
+
+            const badge = String(shop.badge || 'TIÊU CHUẨN').toUpperCase();
+            pill.textContent = shop.badge || 'TIÊU CHUẨN';
+            const tp = shop.tier_progress || {};
+            const ordersCnt = Number(tp.valid_orders_count || 0);
+            const gmvVal = Number(tp.total_gmv || 0);
+
+            if (badge.includes('MALL')) {
+                pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-600 text-white';
+                if (favEl) favEl.innerHTML = '<span class="text-emerald-700">✓ Đã vượt mốc Shop Yêu Thích+</span>';
+                if (mallEl) mallEl.innerHTML = '<span class="text-emerald-700">✓ Gian hàng chính thức JML MALL</span>';
+                if (manualWrap) manualWrap.classList.add('hidden');
+            } else if (badge.includes('YÊU THÍCH')) {
+                pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-orange-500 text-white';
+                if (favEl) favEl.innerHTML = '<span class="text-emerald-700">✓ Đã được hệ thống tự động duyệt lên Shop Yêu Thích+</span>';
+                const app = shop.mall_application;
+                if (app && app.status === 'pending') {
+                    if (mallEl) mallEl.innerHTML = `<span class="text-blue-700">⏳ ${app.auto_submitted ? 'Hệ thống đã tự động nộp hồ sơ' : 'Đã nộp hồ sơ'} JML Mall — Đang chờ Admin duyệt</span>`;
+                    if (manualWrap) manualWrap.classList.add('hidden');
+                } else {
+                    if (mallEl) mallEl.innerHTML = `Tiến độ tự động nộp: <strong>${ordersCnt}/5 đơn</strong> • <strong>${formatVND(gmvVal)} / 20.000.000 ₫</strong>`;
+                    if (manualWrap) manualWrap.classList.remove('hidden');
+                }
+            } else {
+                pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700';
+                if (favEl) favEl.innerHTML = `Tiến độ tự động duyệt: <strong>${ordersCnt}/3 đơn</strong> • <strong>${formatVND(gmvVal)} / 5.000.000 ₫</strong>`;
+                const app = shop.mall_application;
+                if (app && app.status === 'pending') {
+                    if (mallEl) mallEl.innerHTML = '<span class="text-blue-700">⏳ Đã nộp hồ sơ JML Mall — Chờ Admin duyệt</span>';
+                    if (manualWrap) manualWrap.classList.add('hidden');
+                } else {
+                    if (mallEl) mallEl.innerHTML = `Tự động nộp hồ sơ khi đạt 5 đơn hoặc 20.000.000 ₫`;
+                    if (manualWrap) manualWrap.classList.remove('hidden');
+                }
+            }
+        }
+
+        async function handleSubmitMallApplication() {
+            const shopKey = currentShopData?.shop_key || document.getElementById('profileShopKey')?.value;
+            if (!shopKey) return;
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/seller/mall-application`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        shop_key: shopKey,
+                        tax_code: document.getElementById('mallTaxCode')?.value.trim() || '',
+                        brand_cert: document.getElementById('mallBrandCert')?.value.trim() || ''
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    alert(`❌ ${data.detail || 'Không thể nộp hồ sơ JML Mall!'}`);
+                    return;
+                }
+                alert(`✅ ${data.message}`);
+                await syncSellerDashboard();
+            } catch (e) {
+                alert('❌ Lỗi kết nối máy chủ khi nộp hồ sơ JML Mall!');
+            }
+        }
+
         function openAddProductModal(fromHistory = false) {
+            selectedSellerVideoDuration = null;
+            selectedSellerVideoDataUrl = '';
+            const errBox = document.getElementById('spAddProductError');
+            if (errBox) errBox.classList.add('hidden');
+            const isMall = String(currentShopData?.badge || '').toUpperCase().includes('MALL');
+            const vLabel = document.getElementById('spVideoLabel');
+            const vInput = document.getElementById('spVideoUrl');
+            if (vLabel) {
+                vLabel.textContent = isMall
+                    ? '🎬 Video giới thiệu sản phẩm 30 giây (BẮT BUỘC đối với JML Mall) *'
+                    : '🎬 Video giới thiệu sản phẩm tối đa 30 giây (Tùy chọn, bắt buộc khi lên JML Mall)';
+            }
+            if (vInput) vInput.required = isMall;
             document.getElementById('sellerAddProductModal').classList.remove('hidden');
             activeSellerModal = 'sellerAddProductModal';
             if (!fromHistory && !(history.state && history.state.sellerPortal && history.state.modal === 'sellerAddProductModal')) {
@@ -949,9 +1111,97 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
             }
         }
 
+        function addProductImageInput() {
+            const list = document.getElementById('spImagesList');
+            if (!list) return;
+            const idx = list.querySelectorAll('.sp-image-input').length + 1;
+            const inp = document.createElement('input');
+            inp.type = 'url';
+            inp.placeholder = `Ảnh ${idx} (Bổ sung)`;
+            inp.className = 'sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500';
+            list.appendChild(inp);
+        }
+
+        function fillSampleFiveImages() {
+            const samples = [
+                'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80',
+                'https://images.unsplash.com/photo-1583394838336-acd977736f90?auto=format&fit=crop&w=800&q=80',
+                'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=800&q=80',
+                'https://images.unsplash.com/photo-1484704849700-f032a568e944?auto=format&fit=crop&w=800&q=80',
+                'https://images.unsplash.com/photo-1524678606370-a47ad25cb82a?auto=format&fit=crop&w=800&q=80'
+            ];
+            const inputs = document.querySelectorAll('#spImagesList .sp-image-input');
+            inputs.forEach((inp, i) => {
+                if (samples[i]) inp.value = samples[i];
+            });
+        }
+
+        function fillSampleMallVideo() {
+            const vInput = document.getElementById('spVideoUrl');
+            if (vInput) vInput.value = 'https://www.w3schools.com/html/mov_bbb.mp4';
+            selectedSellerVideoDuration = 10;
+            const hint = document.getElementById('spVideoDurationHint');
+            if (hint) hint.textContent = '✓ Video giới thiệu hợp lệ (Thời lượng: 10 giây ≤ 30 giây).';
+        }
+
+        function handleSellerVideoFileSelect(fileInput) {
+            const file = fileInput.files && fileInput.files[0];
+            const hint = document.getElementById('spVideoDurationHint');
+            if (!file) return;
+            const videoEl = document.createElement('video');
+            videoEl.preload = 'metadata';
+            const objUrl = URL.createObjectURL(file);
+            videoEl.onloadedmetadata = () => {
+                URL.revokeObjectURL(objUrl);
+                const dur = Number(videoEl.duration || 0);
+                selectedSellerVideoDuration = dur;
+                if (dur > 30.5) {
+                    if (hint) hint.textContent = `❌ Video dài ${dur.toFixed(1)} giây (vượt quá giới hạn 30 giây)! Vui lòng chọn video ≤ 30 giây.`;
+                    fileInput.value = '';
+                    selectedSellerVideoDataUrl = '';
+                } else {
+                    if (hint) hint.textContent = `✓ Video hợp lệ (${dur.toFixed(1)} giây ≤ 30 giây): ${file.name}`;
+                    selectedSellerVideoDataUrl = `video://${encodeURIComponent(file.name)}`;
+                    const vUrl = document.getElementById('spVideoUrl');
+                    if (vUrl && !vUrl.value.trim()) vUrl.value = 'https://www.w3schools.com/html/mov_bbb.mp4';
+                }
+            };
+            videoEl.src = objUrl;
+        }
+
         async function handleSellerAddProduct(e) {
             e.preventDefault();
+            const errBox = document.getElementById('spAddProductError');
+            const showErr = (msg) => {
+                if (errBox) {
+                    errBox.textContent = `❌ ${msg}`;
+                    errBox.classList.remove('hidden');
+                } else {
+                    alert(msg);
+                }
+            };
+            if (errBox) errBox.classList.add('hidden');
+
             const shopName = currentShopData?.name || currentSellerUser?.shop_name || 'JML Official Store';
+            const isMall = String(currentShopData?.badge || '').toUpperCase().includes('MALL');
+            const images = Array.from(document.querySelectorAll('#spImagesList .sp-image-input'))
+                .map(el => el.value.trim())
+                .filter(Boolean);
+
+            if (images.length < 5) {
+                showErr(`Sản phẩm mới bắt buộc phải có từ 5 ảnh trở lên! (Hiện có ${images.length} ảnh)`);
+                return;
+            }
+
+            const videoUrl = (document.getElementById('spVideoUrl')?.value.trim() || selectedSellerVideoDataUrl || '');
+            if (isMall && !videoUrl) {
+                showErr('Gian hàng JML Mall bắt buộc phải có thêm 1 video giới thiệu sản phẩm 30 giây!');
+                return;
+            }
+            if (selectedSellerVideoDuration !== null && selectedSellerVideoDuration > 30.5) {
+                showErr(`Video giới thiệu sản phẩm không được vượt quá 30 giây! (Hiện tại: ${selectedSellerVideoDuration.toFixed(1)}s)`);
+                return;
+            }
 
             const payload = {
                 title: document.getElementById('spTitle').value.trim(),
@@ -959,7 +1209,10 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                 stock: parseInt(document.getElementById('spStock').value, 10) || 50,
                 price: parseInt(document.getElementById('spPrice').value, 10),
                 original_price: parseInt(document.getElementById('spOrigPrice').value, 10) || null,
-                image: document.getElementById('spImage').value.trim(),
+                image: images[0],
+                images: images,
+                video_url: videoUrl,
+                video_duration: selectedSellerVideoDuration,
                 shop_name: shopName,
                 is_flash_sale: document.getElementById('spFlashSale').checked
             };
@@ -970,16 +1223,44 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-                if (res.ok) {
-                    closeAddProductModal();
-                    e.target.reset();
-                    window.dispatchEvent(new Event('storage'));
-                    await syncSellerDashboard();
+                const data = await res.json();
+                if (!res.ok) {
+                    showErr(data.detail || 'Không thể đăng sản phẩm!');
+                    return;
                 }
-            } catch (err) {}
+                closeAddProductModal();
+                e.target.reset();
+                window.dispatchEvent(new Event('storage'));
+                await syncSellerDashboard();
+                alert(`✅ ${data.message || 'Đã đăng sản phẩm thành công!'}`);
+            } catch (err) {
+                showErr('Không thể kết nối máy chủ API!');
+            }
+        }
+
+        async function toggleSellerProductLock(prodId, isCurrentlyLocked, title) {
+            const confirmMsg = isCurrentlyLocked
+                ? `Mở khóa và bán lại sản phẩm "${title}"?`
+                : `Khóa sản phẩm "${title}"?\nKhi khóa, người mua muốn mua sản phẩm này sẽ nhận thông báo: "Sản phẩm đang tạm ngưng bán".`;
+            if (!confirm(confirmMsg)) return;
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/seller/products/${prodId}/toggle-lock`, {
+                    method: 'PUT'
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    alert(`❌ ${data.detail || 'Không thể thay đổi trạng thái khóa sản phẩm!'}`);
+                    return;
+                }
+                window.dispatchEvent(new Event('storage'));
+                await syncSellerDashboard();
+            } catch (err) {
+                alert('❌ Lỗi kết nối máy chủ!');
+            }
         }
 
         async function deleteSellerProduct(prodId, title) {
+            if (!confirm(`Bạn có chắc chắn muốn xóa sản phẩm "${title}"?`)) return;
             try {
                 await fetch(`${API_BASE_URL}/api/products/${prodId}`, { method: 'DELETE' });
                 window.dispatchEvent(new Event('storage'));
@@ -991,13 +1272,12 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
             e.preventDefault();
             const shopKey = document.getElementById('profileShopKey').value;
             if (!shopKey) {
-                alert('Bạn chưa có Cửa hàng. Vui lòng đăng ký mở Shop trước!');
+                alert('Bạn chưa có Cửa hàng. Vui lòng đăng nhập tài khoản Shop!');
                 return;
             }
             const payload = {
                 shop_key: shopKey,
                 name: document.getElementById('profileShopName').value.trim(),
-                badge: document.getElementById('profileShopBadge').value,
                 owner_name: (currentSellerUser && currentSellerUser.full_name) || '',
                 phone: (currentSellerUser && currentSellerUser.phone) || '',
                 address: document.getElementById('profileShopMeta').value.trim()
@@ -1012,7 +1292,9 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                     if (currentSellerUser) {
                         currentSellerUser.shop_name = payload.name;
                         localStorage.setItem('JML_SELLER_USER', JSON.stringify(currentSellerUser));
+                        localStorage.setItem('JML_AUTH_USER', JSON.stringify(currentSellerUser));
                     }
+                    alert('✅ Đã lưu thông tin Hồ sơ Cửa hàng!');
                     await syncSellerDashboard();
                 }
             } catch (err) {}

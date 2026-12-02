@@ -67,7 +67,7 @@ tailwind.config = {
     <script src="../shared/js/auth.js"></script>
     <script>
         // Chặn trang quản trị ngay lập tức nếu chưa đăng nhập hoặc không phải Admin
-        if (!Auth.requireAdmin({ loginUrl: '../auth/index.html', forbiddenRedirect: '../user/index.html' })) {
+        if (!Auth.requireAdmin({ loginUrl: '../auth/index.html', forbiddenRedirect: '../auth/index.html' })) {
             document.documentElement.style.display = 'none';
         }
     </script>
@@ -190,7 +190,7 @@ tailwind.config = {
             <!-- Header Actions -->
             <div class="flex items-center gap-3">
                 <!-- 1. View Storefront Link -->
-                <a href="../user/index.html" target="_blank" class="inline-flex items-center gap-1.5 bg-neutral-50 hover:bg-neutral-100 text-neutral-700 border border-neutral-200 font-semibold px-3.5 py-2 rounded-lg text-xs transition-colors whitespace-nowrap" title="Mở giao diện khách hàng (User Storefront) trong tab mới">
+                <a href="../buyer/index.html" target="_blank" class="inline-flex items-center gap-1.5 bg-neutral-50 hover:bg-neutral-100 text-neutral-700 border border-neutral-200 font-semibold px-3.5 py-2 rounded-lg text-xs transition-colors whitespace-nowrap" title="Mở giao diện khách hàng (User Storefront) trong tab mới">
                     <i data-lucide="external-link" class="w-3.5 h-3.5 shrink-0 text-primary-500"></i>
                     <span>Xem Cửa Hàng (Storefront)</span>
                 </a>
@@ -1180,7 +1180,7 @@ tailwind.config = {
                 </button>
 
                 <div class="text-center pt-2">
-                    <a href="../user/index.html" class="text-xs text-neutral-500 hover:text-blue-600 font-semibold inline-flex items-center gap-1 transition-colors">
+                    <a href="../buyer/index.html" class="text-xs text-neutral-500 hover:text-blue-600 font-semibold inline-flex items-center gap-1 transition-colors">
                         &larr; Xem giao diện Người Mua (Storefront)
                     </a>
                 </div>

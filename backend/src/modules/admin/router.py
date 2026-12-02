@@ -17,6 +17,28 @@ from backend.src.middlewares.auth_middleware import require_admin
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"], dependencies=[Depends(require_admin)])
 
+
+def _ensure_mall_applications_table(cursor):
+    try:
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS mall_applications (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                shop_key VARCHAR(64) NOT NULL,
+                shop_name VARCHAR(255) NOT NULL,
+                tax_code VARCHAR(100) DEFAULT '',
+                business_license VARCHAR(500) DEFAULT '',
+                brand_cert VARCHAR(500) DEFAULT '',
+                note TEXT,
+                auto_submitted TINYINT(1) DEFAULT 1,
+                status VARCHAR(32) DEFAULT 'pending',
+                created_at VARCHAR(64) DEFAULT '',
+                updated_at VARCHAR(64) DEFAULT '',
+                UNIQUE KEY uq_mall_shop_key (shop_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        """)
+    except Exception:
+        pass
+
 ORDER_STATUS_BADGES = {
     "preparing": ("📦 Shop đang chuẩn bị đơn", "bg-amber-50 text-amber-600"),
     "shipping": ("🚚 Đang vận chuyển", "bg-blue-50 text-blue-600"),
@@ -132,7 +154,11 @@ def get_all_shops():
                 "sold": f"Đã bán {sold_count}",
                 "sold_count": sold_count,
                 "orders_count": product_orders_count,
-                "status": "Đang bán" if p.get("status") == "approved" else "Chờ duyệt"
+                "status": (
+                    "Đang bán"
+                    if p.get("status") == "approved"
+                    else ("Đang khóa (Tạm ngưng bán)" if p.get("status") == "locked" else "Chờ duyệt")
+                )
             })
 
         matched_orders = [
@@ -150,13 +176,26 @@ def get_all_shops():
         gmv_str = f"{shop_gmv_num:,} ₫".replace(",", ".") if shop_gmv_num > 0 else "0 ₫"
         fee_str = f"{shop_fee_num:,} ₫".replace(",", ".") if shop_fee_num > 0 else "0 ₫"
 
+        # Đồng bộ tự động duyệt Shop thường -> YÊU THÍCH+ khi đủ chỉ tiêu
+        shop_badge = s["badge"]
+        shop_badge_class = s["badge_class"]
+        valid_orders_cnt = sum(1 for o in matched_orders if (o.get("status") or "").lower() != "cancelled")
+        if "MALL" not in (shop_badge or "").upper() and "YÊU THÍCH" not in (shop_badge or "").upper():
+            if valid_orders_cnt >= 3 or shop_gmv_num >= 5_000_000:
+                shop_badge = "YÊU THÍCH+"
+                shop_badge_class = "bg-orange-500 text-white"
+                cursor.execute(
+                    "UPDATE shops SET badge = ?, badge_class = ? WHERE shop_key = ?;",
+                    (shop_badge, shop_badge_class, s["shop_key"]),
+                )
+
         shops_dict[s["shop_key"]] = {
             "shop_key": s["shop_key"],
             "id_display": s["id_display"],
             "initials": s["initials"],
             "name": s_name,
-            "badge": s["badge"],
-            "badgeClass": s["badge_class"],
+            "badge": shop_badge,
+            "badgeClass": shop_badge_class,
             "meta": s["meta"],
             "gmv": gmv_str,
             "numericGmv": shop_gmv_num,
@@ -171,8 +210,94 @@ def get_all_shops():
             "products": products_list,
         }
 
+    conn.commit()
     conn.close()
     return {"shops": shops_dict}
+
+
+@router.get("/mall-applications")
+def get_mall_applications():
+    """Lấy danh sách hồ sơ đăng ký nâng cấp lên JML Mall (tự động nộp hoặc Chủ Shop gửi)."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    _ensure_mall_applications_table(cursor)
+    cursor.execute("SELECT * FROM mall_applications ORDER BY id DESC;")
+    rows = cursor.fetchall()
+    conn.close()
+    apps = [
+        {
+            "id": r["id"],
+            "shop_key": r["shop_key"],
+            "shop_name": r["shop_name"],
+            "tax_code": r.get("tax_code") or "",
+            "business_license": r.get("business_license") or "",
+            "brand_cert": r.get("brand_cert") or "",
+            "note": r.get("note") or "",
+            "auto_submitted": bool(r.get("auto_submitted")),
+            "status": r.get("status") or "pending",
+            "created_at": r.get("created_at") or "",
+        }
+        for r in rows
+    ]
+    return {
+        "applications": apps,
+        "pending_count": sum(1 for a in apps if a["status"] == "pending"),
+    }
+
+
+@router.put("/mall-applications/{app_id}/approve")
+def approve_mall_application(app_id: int):
+    """Admin duyệt hồ sơ đăng ký JML Mall -> nâng hạng Shop lên JML MALL."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    _ensure_mall_applications_table(cursor)
+    cursor.execute("SELECT * FROM mall_applications WHERE id = ?;", (app_id,))
+    app_row = cursor.fetchone()
+    if not app_row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ đăng ký JML Mall!")
+
+    now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+    cursor.execute(
+        "UPDATE mall_applications SET status = 'approved', updated_at = ? WHERE id = ?;",
+        (now_str, app_id),
+    )
+    cursor.execute(
+        "UPDATE shops SET badge = 'JML MALL', badge_class = 'bg-red-600 text-white' WHERE shop_key = ?;",
+        (app_row["shop_key"],),
+    )
+    conn.commit()
+    conn.close()
+    return {
+        "message": f"Đã duyệt nâng cấp gian hàng '{app_row['shop_name']}' lên JML MALL!",
+        "shop_key": app_row["shop_key"],
+        "badge": "JML MALL",
+    }
+
+
+@router.put("/mall-applications/{app_id}/reject")
+def reject_mall_application(app_id: int):
+    """Admin từ chối hồ sơ đăng ký JML Mall."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    _ensure_mall_applications_table(cursor)
+    cursor.execute("SELECT * FROM mall_applications WHERE id = ?;", (app_id,))
+    app_row = cursor.fetchone()
+    if not app_row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ đăng ký JML Mall!")
+
+    now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+    cursor.execute(
+        "UPDATE mall_applications SET status = 'rejected', updated_at = ? WHERE id = ?;",
+        (now_str, app_id),
+    )
+    conn.commit()
+    conn.close()
+    return {
+        "message": f"Đã từ chối hồ sơ JML Mall của gian hàng '{app_row['shop_name']}'.",
+        "shop_key": app_row["shop_key"],
+    }
 
 
 @router.get("/products")

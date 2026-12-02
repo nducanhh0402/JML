@@ -1172,6 +1172,7 @@ function getProductById(id) {
   return (
     FLASH_PRODUCTS.find((p) => p.id === numId) ||
     RECOMMEND_PRODUCTS.find((p) => p.id === numId) ||
+    LATEST_PRODUCTS.find((p) => p.id === numId) ||
     FLASH_PRODUCTS[0]
   );
 }
@@ -1868,11 +1869,16 @@ function onSpaDetailQtyInput(rawVal) {
 }
 
 function addCurrentDetailToCart() {
-  if (!currentDetailProduct) return;
+  if (!currentDetailProduct) return false;
+  if (currentDetailProduct.isLocked || currentDetailProduct.status === "locked") {
+    showToast("Thông báo", "Sản phẩm đang tạm ngưng bán");
+    alert("Sản phẩm đang tạm ngưng bán");
+    return false;
+  }
   const maxStock = Math.max(0, Number(currentDetailProduct.availableStock ?? 45));
   if (maxStock <= 0) {
     showToast("Hết hàng", "Sản phẩm hiện tạm hết hàng trong kho.");
-    return;
+    return false;
   }
 
   const mainImg = currentDetailProduct.images
@@ -1922,7 +1928,7 @@ function addCurrentDetailToCart() {
 }
 
 function buyCurrentDetailNow() {
-  addCurrentDetailToCart();
+  if (addCurrentDetailToCart() === false) return;
   cartDropdown.classList.add("active");
   handleCheckout();
 }
@@ -2294,8 +2300,15 @@ async function addToCart(title, price, image, shopName = "") {
   const matchedProd =
     FLASH_PRODUCTS.find((p) => p.title === title) ||
     RECOMMEND_PRODUCTS.find((p) => p.title === title) ||
+    LATEST_PRODUCTS.find((p) => p.title === title) ||
     null;
   const prodId = matchedProd ? matchedProd.id : null;
+
+  if (matchedProd && (matchedProd.isLocked || matchedProd.status === "locked")) {
+    showToast("Thông báo", "Sản phẩm đang tạm ngưng bán");
+    alert("Sản phẩm đang tạm ngưng bán");
+    return;
+  }
 
   const existing = cartItems.find(
     (item) => (prodId && (item.product_id === prodId || item.id === prodId)) || item.title === title,
@@ -2330,7 +2343,7 @@ async function addToCart(title, price, image, shopName = "") {
   const user = typeof Auth !== "undefined" ? Auth.getUser() : null;
   if (user && user.id && prodId) {
     try {
-      await fetch(`${API_BASE_URL}/api/cart/items`, {
+      const syncRes = await fetch(`${API_BASE_URL}/api/cart/items`, {
         method: "POST",
         headers: getIndexSearchHeaders(true),
         body: JSON.stringify({
@@ -2339,6 +2352,16 @@ async function addToCart(title, price, image, shopName = "") {
           quantity: 1,
         }),
       });
+      if (!syncRes.ok) {
+        const errData = await syncRes.json().catch(() => ({}));
+        if (errData && errData.detail && String(errData.detail).includes("tạm ngưng bán")) {
+          cartItems = cartItems.filter((it) => Number(it.product_id || it.id) !== Number(prodId));
+          updateCartDisplay();
+          showToast("Thông báo", "Sản phẩm đang tạm ngưng bán");
+          alert("Sản phẩm đang tạm ngưng bán");
+          return;
+        }
+      }
     } catch (e) { }
   }
 
@@ -2523,9 +2546,18 @@ function switchCustAuthMode(mode) {
 
 async function handleCustomerLoginSubmit(e) {
   e.preventDefault();
-  const username = document.getElementById("custLoginUser").value.trim();
+  const username = document.getElementById("custLoginUser").value;
   const password = document.getElementById("custLoginPass").value;
   const alertEl = document.getElementById("custAuthAlert");
+
+  if (!username || !password || /\s/.test(username) || /\s/.test(password)) {
+    alertEl.style.display = "block";
+    alertEl.style.background = "#fef2f2";
+    alertEl.style.color = "#ef4444";
+    alertEl.style.border = "1px solid #fecaca";
+    alertEl.textContent = "Tên đăng nhập và mật khẩu không được chứa dấu cách (phải đúng từng ký tự)!";
+    return;
+  }
 
   try {
     const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
@@ -2542,7 +2574,12 @@ async function handleCustomerLoginSubmit(e) {
       alertEl.textContent = data.detail || "Đăng nhập thất bại!";
       return;
     }
-    localStorage.setItem("JML_CUSTOMER_USER", JSON.stringify(data.user));
+    if (typeof Auth !== "undefined" && typeof Auth.setSession === "function") {
+      Auth.setSession(data.user, data.access_token);
+    } else {
+      localStorage.setItem("JML_CUSTOMER_USER", JSON.stringify(data.user));
+      localStorage.setItem("JML_AUTH_USER", JSON.stringify(data.user));
+    }
     syncCustomerAuthHeader();
     syncCartAfterLogin();
     closeCustomerAuthModal();

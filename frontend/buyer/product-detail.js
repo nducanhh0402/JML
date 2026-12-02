@@ -218,6 +218,9 @@ function normalizeProductDetail(raw) {
     angles,
     exclusive: raw.exclusive || "Chính Hãng",
     shopName: raw.shopName || raw.shop_name || "JML Official Store",
+    status: raw.status || "approved",
+    isLocked: Boolean(raw.isLocked || raw.status === "locked"),
+    videoUrl: raw.videoUrl || raw.video_url || "",
     relatedProducts: Array.isArray(raw.relatedProducts) ? raw.relatedProducts : [],
   };
 }
@@ -351,6 +354,17 @@ function renderProductDetail(product, isOfflineDemo = false) {
               .join("")}
           </div>
 
+          ${
+            product.videoUrl
+              ? `<div style="margin-top:14px;background:#0f172a;border-radius:14px;padding:12px;color:#fff;">
+                  <div style="font-size:12px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+                    🎬 Video giới thiệu sản phẩm (JML Mall • ≤ 30 giây)
+                  </div>
+                  <video controls playsinline preload="metadata" style="width:100%;max-height:260px;border-radius:10px;background:#000;" src="${escapeHtml(product.videoUrl)}"></video>
+                </div>`
+              : ""
+          }
+
           <div class="trust-features-grid">
             <div class="trust-item">
               <div class="trust-icon">🛡️</div>
@@ -392,6 +406,13 @@ function renderProductDetail(product, isOfflineDemo = false) {
           </div>
 
           <h1 class="detail-product-title">${escapeHtml(product.title)}</h1>
+          ${
+            product.isLocked
+              ? `<div style="margin:10px 0 4px;padding:10px 14px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;font-weight:700;">
+                  🔒 Sản phẩm đang tạm ngưng bán
+                </div>`
+              : ""
+          }
 
           <div class="detail-meta-row">
             <div class="meta-rating">
@@ -737,6 +758,12 @@ function switchDetailTab(btn, paneId) {
 async function handleAddToCart(redirectToCart = false) {
   const p = detailState.product;
   if (!p) return;
+
+  if (p.isLocked || p.status === "locked") {
+    showToast("Thông báo", "Sản phẩm đang tạm ngưng bán", true);
+    alert("Sản phẩm đang tạm ngưng bán");
+    return;
+  }
 
   if (detailState.availableStock <= 0) {
     showToast("Hết hàng", "Sản phẩm hiện đã hết hàng trong kho.", true);
