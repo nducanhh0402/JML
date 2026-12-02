@@ -62,6 +62,7 @@ def get_seller_dashboard(shop_key: str = Query(""), shop_name: str = Query("")):
         actual_sold_qty = sold_map.get((p.get("title") or "").strip().lower(), 0)
         sold_count = max(actual_sold_qty, int(p.get("sold") or 0))
 
+        avail_stock = int(p["stock"]) if (p.get("stock") is not None) else int(p.get("total_stock") or 0)
         products.append({
             "id": p["id"],
             "title": p["title"],
@@ -69,7 +70,8 @@ def get_seller_dashboard(shop_key: str = Query(""), shop_name: str = Query("")):
             "price": p["price"],
             "original_price": p["original_price"],
             "discount": p["discount"],
-            "stock": p["total_stock"],
+            "stock": avail_stock,
+            "total_stock": avail_stock,
             "sold": sold_count,
             "rating": p["rating"],
             "is_flash_sale": p["is_flash_sale"] == 1,
@@ -179,6 +181,7 @@ def seller_submit_product(payload: ProductCreate):
             VALUES (?, ?, ?, ?, 'TIÊU CHUẨN', 'bg-neutral-200 text-neutral-700', ?, '0 ₫', '0 ₫', '1 sản phẩm', '★ 5.0 (Mới)', 'active');
         """, (sh_key, f"#{sh_key}", initials, clean_shop_name, f"Mã Shop: #{sh_key} • Đối tác trên Sàn"))
 
+    stock_val = payload.stock if (payload.stock is not None and payload.stock >= 0) else 50
     cursor.execute("""
         INSERT INTO products (category, title, price, original_price, discount, rating, sold, total_stock, images_json, angles_json, exclusive, shop_name, is_flash_sale, status)
         VALUES (?, ?, ?, ?, ?, 5.0, 0, ?, ?, ?, 'Chính Hãng', ?, ?, 'approved');
@@ -188,13 +191,17 @@ def seller_submit_product(payload: ProductCreate):
         payload.price,
         orig_price,
         discount_str,
-        payload.stock or 50,
+        stock_val,
         json.dumps(images),
         json.dumps(angles),
         clean_shop_name,
         1 if payload.is_flash_sale else 0
     ))
     new_id = cursor.lastrowid
+    try:
+        cursor.execute("UPDATE products SET stock = ? WHERE id = ?;", (stock_val, new_id))
+    except Exception:
+        pass
     conn.commit()
     conn.close()
 

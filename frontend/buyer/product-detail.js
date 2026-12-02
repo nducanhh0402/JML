@@ -188,7 +188,7 @@ function normalizeProductDetail(raw) {
   const availableStock =
     raw.stock !== undefined && raw.stock !== null
       ? Math.max(0, Number(raw.stock))
-      : Math.max(0, totalStock - sold);
+      : Math.max(0, totalStock);
 
   const price = Number(raw.price) || 0;
   const originalPrice = Math.max(price, Number(raw.originalPrice ?? raw.original_price ?? price) || 0);
