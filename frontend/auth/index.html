@@ -1217,10 +1217,13 @@
     async function onLogin(e) {
       e.preventDefault();
       hideAlert('form-alert');
-      const username = $('login-username').value.trim();
+      const username = $('login-username').value;
       const password = $('login-password').value;
-      const ok = setErr('login-username', username ? '' : 'Vui lòng nhập tên đăng nhập, email hoặc SĐT.')
-               & setErr('login-password', password ? '' : 'Vui lòng nhập mật khẩu.');
+      const userErr = !username.trim()
+        ? 'Vui lòng nhập tên đăng nhập, email hoặc SĐT.'
+        : (/\s/.test(username) ? 'Tên đăng nhập không được chứa dấu cách (phải nhập chính xác từng ký tự).' : '');
+      const passErr = !password ? 'Vui lòng nhập mật khẩu.' : '';
+      const ok = setErr('login-username', userErr) & setErr('login-password', passErr);
       if (!ok) return;
 
       const btn = $('login-submit-btn');

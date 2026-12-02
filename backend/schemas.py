@@ -111,13 +111,22 @@ class LoginRequest(BaseModel):
     @field_validator("username")
     @classmethod
     def _check_username(cls, v):
-        return _require_text(v, "Tên đăng nhập", max_len=100)
+        raw = v if v is not None else ""
+        if not raw or not raw.strip():
+            raise ValueError("Tên đăng nhập không được để trống!")
+        if len(raw) > 100:
+            raise ValueError("Tên đăng nhập không được vượt quá 100 ký tự!")
+        return raw
 
     @field_validator("password")
     @classmethod
     def _check_password(cls, v):
-        # Không áp độ dài tối thiểu khi đăng nhập (tài khoản cũ có thể có mật khẩu ngắn)
-        return _require_text(v, "Mật khẩu", max_len=128)
+        raw = v if v is not None else ""
+        if not raw or not raw.strip():
+            raise ValueError("Mật khẩu không được để trống!")
+        if len(raw) > 128:
+            raise ValueError("Mật khẩu không được vượt quá 128 ký tự!")
+        return raw
 
 
 class RegisterRequest(BaseModel):

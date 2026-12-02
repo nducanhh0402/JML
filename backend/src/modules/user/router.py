@@ -9,6 +9,189 @@ router = APIRouter(prefix="/api/user", tags=["User"])
 
 MIN_PASSWORD_LENGTH = 6
 
+MEMBER_TIERS = [
+    {
+        "level": 0,
+        "code": "dong",
+        "rank": "Đồng",
+        "icon": "🥉",
+        "min_spent": 0,
+        "badge_class": "bg-amber-50 text-amber-700 border-amber-200",
+        "perks": "Tặng gói voucher khởi đầu giảm 15K phí ship & 50K sản phẩm",
+    },
+    {
+        "level": 1,
+        "code": "bac",
+        "rank": "Bạc",
+        "icon": "🥈",
+        "min_spent": 2_000_000,
+        "badge_class": "bg-slate-100 text-slate-700 border-slate-300",
+        "perks": "Miễn phí ship 30K, giảm 80K & voucher giảm 10% sản phẩm",
+    },
+    {
+        "level": 2,
+        "code": "vang",
+        "rank": "Vàng",
+        "icon": "🥇",
+        "min_spent": 10_000_000,
+        "badge_class": "bg-yellow-50 text-yellow-700 border-yellow-300",
+        "perks": "Hỗ trợ 50K ship hỏa tốc, giảm 150K & voucher 15% tối đa 250K",
+    },
+    {
+        "level": 3,
+        "code": "kim_cuong",
+        "rank": "Kim Cương",
+        "icon": "💎",
+        "min_spent": 30_000_000,
+        "badge_class": "bg-cyan-50 text-cyan-700 border-cyan-300",
+        "perks": "Đặc quyền VIP: Miễn 60K mọi phí ship, giảm 300K & voucher 20% tối đa 500K",
+    },
+]
+
+TIER_VOUCHER_PACKAGES = [
+    {
+        "level": 0,
+        "tier_code": "dong",
+        "tier_name": "Đồng",
+        "icon": "🥉",
+        "min_spent": 0,
+        "vouchers": [
+            {"code": "SHIP15K", "type": "shipping", "label": "Giảm 15K phí ship", "desc": "Áp dụng cho mọi đơn hàng"},
+            {"code": "JML50K", "type": "product", "label": "Giảm 50K sản phẩm", "desc": "Đơn tối thiểu 100.000 ₫"},
+        ],
+    },
+    {
+        "level": 1,
+        "tier_code": "bac",
+        "tier_name": "Bạc",
+        "icon": "🥈",
+        "min_spent": 2_000_000,
+        "vouchers": [
+            {"code": "FREESHIP", "type": "shipping", "label": "Freeship 30K", "desc": "Miễn 100% phí vận chuyển tiêu chuẩn"},
+            {"code": "BAC80K", "type": "product", "label": "Giảm 80K Hạng Bạc", "desc": "Đơn tối thiểu 300.000 ₫"},
+            {"code": "GIAM10", "type": "product", "label": "Giảm 10% (tối đa 100K)", "desc": "Áp dụng mọi sản phẩm"},
+        ],
+    },
+    {
+        "level": 2,
+        "tier_code": "vang",
+        "tier_name": "Vàng",
+        "icon": "🥇",
+        "min_spent": 10_000_000,
+        "vouchers": [
+            {"code": "SHIP50K", "type": "shipping", "label": "Giảm 50K Ship Hỏa Tốc", "desc": "Miễn phí cả giao nhanh & hỏa tốc"},
+            {"code": "VANG150K", "type": "product", "label": "Giảm 150K Hạng Vàng", "desc": "Đơn tối thiểu 500.000 ₫"},
+            {"code": "VANG15", "type": "product", "label": "Giảm 15% (tối đa 250K)", "desc": "Đơn tối thiểu 500.000 ₫"},
+        ],
+    },
+    {
+        "level": 3,
+        "tier_code": "kim_cuong",
+        "tier_name": "Kim Cương",
+        "icon": "💎",
+        "min_spent": 30_000_000,
+        "vouchers": [
+            {"code": "SHIPVIP", "type": "shipping", "label": "Giảm 60K VIP Freeship", "desc": "Miễn phí mọi hình thức vận chuyển"},
+            {"code": "KIMCUONG300K", "type": "product", "label": "Giảm 300K Kim Cương", "desc": "Đơn tối thiểu 1.000.000 ₫"},
+            {"code": "KIMCUONG20", "type": "product", "label": "Giảm 20% (tối đa 500K)", "desc": "Đơn tối thiểu 1.000.000 ₫"},
+        ],
+    },
+]
+
+
+def resolve_tier_by_spent(total_spent: int) -> dict:
+    """Xác định hạng thành viên Đồng / Bạc / Vàng / Kim Cương dựa trên tổng tiền đã mua."""
+    spent = max(0, int(total_spent or 0))
+    current = MEMBER_TIERS[0]
+    for t in MEMBER_TIERS:
+        if spent >= t["min_spent"]:
+            current = t
+    return current
+
+
+def compute_user_membership(cursor, user_id: Optional[int], phone: Optional[str], sync_db: bool = True) -> dict:
+    """Tính tổng tiền đã mua thực tế (không tính đơn hủy), phân hạng và trả về gói voucher theo hạng."""
+    clauses = []
+    params = []
+    if user_id:
+        clauses.append("user_id = ?")
+        params.append(int(user_id))
+    clean_phone = (phone or "").strip()
+    if clean_phone:
+        clauses.append("buyer_phone = ?")
+        params.append(clean_phone)
+
+    total_spent = 0
+    orders_count = 0
+    if clauses:
+        where_owner = "(" + " OR ".join(clauses) + ")"
+        cursor.execute(
+            f"""
+            SELECT COUNT(*) AS cnt,
+                   COALESCE(SUM(CASE WHEN LOWER(status) != 'cancelled' THEN numeric_total ELSE 0 END), 0) AS spent
+            FROM orders
+            WHERE {where_owner};
+            """,
+            tuple(params),
+        )
+        stat = cursor.fetchone()
+        if stat:
+            orders_count = int(stat.get("cnt") or 0) if isinstance(stat, dict) else int(stat[0] or 0)
+            total_spent = int(stat.get("spent") or 0) if isinstance(stat, dict) else int(stat[1] or 0)
+
+    curr_tier = resolve_tier_by_spent(total_spent)
+    curr_level = curr_tier["level"]
+    next_tier = MEMBER_TIERS[curr_level + 1] if (curr_level + 1) < len(MEMBER_TIERS) else None
+
+    if next_tier:
+        span = max(1, next_tier["min_spent"] - curr_tier["min_spent"])
+        gained = max(0, total_spent - curr_tier["min_spent"])
+        progress_pct = min(100, round((gained / span) * 100, 1))
+        amount_to_next = max(0, next_tier["min_spent"] - total_spent)
+    else:
+        progress_pct = 100.0
+        amount_to_next = 0
+
+    spent_formatted = f"{total_spent:,} ₫".replace(",", ".")
+
+    if sync_db and clean_phone:
+        try:
+            cursor.execute(
+                """
+                UPDATE customers
+                SET `rank` = ?, rank_badge = ?, orders_count = ?, total_spent = ?
+                WHERE phone = ?;
+                """,
+                (curr_tier["rank"], curr_tier["badge_class"], orders_count, spent_formatted, clean_phone),
+            )
+        except Exception:
+            pass
+
+    packages = []
+    for pkg in TIER_VOUCHER_PACKAGES:
+        packages.append({
+            **pkg,
+            "unlocked": curr_level >= pkg["level"],
+        })
+
+    return {
+        "rank": curr_tier["rank"],
+        "tier_code": curr_tier["code"],
+        "tier_level": curr_level,
+        "icon": curr_tier["icon"],
+        "perks": curr_tier["perks"],
+        "total_spent": total_spent,
+        "total_spent_formatted": spent_formatted,
+        "orders_count": orders_count,
+        "next_rank": next_tier["rank"] if next_tier else None,
+        "next_icon": next_tier["icon"] if next_tier else None,
+        "next_threshold": next_tier["min_spent"] if next_tier else None,
+        "amount_to_next": amount_to_next,
+        "progress_percent": progress_pct,
+        "tiers": MEMBER_TIERS,
+        "voucher_packages": packages,
+    }
+
 
 class AddressUpdateRequest(BaseModel):
     phone: str
@@ -27,9 +210,9 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
-def _profile_dict(row) -> dict:
-    """Trả về thông tin hồ sơ công khai (không bao gồm mật khẩu)."""
-    return {
+def _profile_dict(row, membership: Optional[dict] = None) -> dict:
+    """Trả về thông tin hồ sơ công khai kèm phân hạng thành viên và gói voucher (không bao gồm mật khẩu)."""
+    data = {
         "id": row["id"],
         "username": row["username"],
         "role": row["role"],
@@ -42,6 +225,13 @@ def _profile_dict(row) -> dict:
         "cust_key": row["cust_key"] or "",
         "created_at": row["created_at"],
     }
+    if membership:
+        data["rank"] = membership["rank"]
+        data["total_spent"] = membership["total_spent"]
+        data["total_spent_formatted"] = membership["total_spent_formatted"]
+        data["orders_count"] = membership["orders_count"]
+        data["membership"] = membership
+    return data
 
 
 def _get_user_row(cursor, current_user: dict):
@@ -59,12 +249,28 @@ def _get_user_row(cursor, current_user: dict):
 
 @router.get("/me")
 def get_my_profile(current_user: dict = Depends(get_current_user)):
-    """Xem hồ sơ cá nhân của tài khoản đang đăng nhập (xác thực bằng JWT)."""
+    """Xem hồ sơ cá nhân kèm phân hạng thành viên & gói voucher của tài khoản đang đăng nhập."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         row = _get_user_row(cursor, current_user)
-        return {"user": _profile_dict(row)}
+        membership = compute_user_membership(cursor, row["id"], row["phone"], sync_db=True)
+        conn.commit()
+        return {"user": _profile_dict(row, membership)}
+    finally:
+        conn.close()
+
+
+@router.get("/membership")
+def get_my_membership(current_user: dict = Depends(get_current_user)):
+    """Lấy chi tiết hạng thành viên (Đồng/Bạc/Vàng/Kim Cương) và các gói voucher theo hạng."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        row = _get_user_row(cursor, current_user)
+        membership = compute_user_membership(cursor, row["id"], row["phone"], sync_db=True)
+        conn.commit()
+        return {"success": True, "membership": membership}
     finally:
         conn.close()
 
@@ -110,7 +316,10 @@ def update_my_profile(payload: ProfileUpdateRequest, current_user: dict = Depend
         conn.commit()
 
         cursor.execute("SELECT * FROM users WHERE id = ?;", (row["id"],))
-        return {"message": "Cập nhật hồ sơ thành công!", "user": _profile_dict(cursor.fetchone())}
+        updated_row = cursor.fetchone()
+        membership = compute_user_membership(cursor, updated_row["id"], updated_row["phone"], sync_db=True)
+        conn.commit()
+        return {"message": "Cập nhật hồ sơ thành công!", "user": _profile_dict(updated_row, membership)}
     finally:
         conn.close()
 

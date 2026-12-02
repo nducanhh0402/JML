@@ -228,9 +228,18 @@ const Auth = {
                 </a>
             `;
         } else {
-            // Customer / Client
+            // Customer / Client — hiển thị huy hiệu Hạng Thành Viên (Đồng / Bạc / Vàng / Kim Cương)
             const rank = user.rank || 'Đồng';
-            roleBadge = `<span style="background: #0a55ab; color: #fff; padding: 2px 7px; border-radius: 9999px; font-size: 10px; font-weight: 700; margin-left: 4px;">${rank}</span>`;
+            const rankColors = {
+                'Đồng': 'background: #b45309; color: #fff;',
+                'Bạc': 'background: #475569; color: #fff;',
+                'Vàng': 'background: linear-gradient(135deg,#d97706,#f59e0b); color: #fff;',
+                'Kim Cương': 'background: linear-gradient(135deg,#0284c7,#06b6d4); color: #fff;'
+            };
+            const rankIcons = { 'Đồng': '🥉', 'Bạc': '🥈', 'Vàng': '🥇', 'Kim Cương': '💎' };
+            const rStyle = rankColors[rank] || 'background: #0a55ab; color: #fff;';
+            const rIcon = rankIcons[rank] || '🏅';
+            roleBadge = `<a href="${this.getProfilePath()}" title="Xem hạng thành viên & gói voucher của bạn" style="${rStyle} padding: 2px 8px; border-radius: 9999px; font-size: 10px; font-weight: 800; margin-left: 4px; text-decoration: none;">${rIcon} Hạng ${rank}</a>`;
             roleLinks = `
                 <a href="${this.getOrdersPath()}" style="text-decoration: none; color: #cbd5e1; font-weight: 600;">📦 Đơn Mua</a>
             `;

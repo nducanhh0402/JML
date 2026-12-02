@@ -51,6 +51,27 @@
     .strength > div { height: 100%; width: 0; transition: width .2s, background .2s; }
     .strength-label { font-size: 11px; color: var(--neutral-500); margin-top: 3px; }
     .loading { text-align: center; color: var(--neutral-500); padding: 40px 0; grid-column: 1 / -1; }
+    .tier-hero { border-radius: 14px; padding: 16px 18px; color: #fff; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .tier-dong { background: linear-gradient(135deg, #92400e 0%, #b45309 60%, #d97706 100%); }
+    .tier-bac { background: linear-gradient(135deg, #334155 0%, #475569 55%, #64748b 100%); }
+    .tier-vang { background: linear-gradient(135deg, #b45309 0%, #d97706 50%, #f59e0b 100%); }
+    .tier-kim_cuong { background: linear-gradient(135deg, #0f172a 0%, #0369a1 52%, #06b6d4 100%); }
+    .tier-progress-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 10px 0 6px; }
+    .tier-progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff4267, #f59e0b); transition: width .4s ease; }
+    .tier-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    @media (max-width: 600px) { .tier-steps { grid-template-columns: repeat(2, 1fr); } }
+    .tier-step { border: 1px solid var(--neutral-200); border-radius: 10px; padding: 9px 10px; font-size: 12px; background: #f8fafc; }
+    .tier-step.active { border-color: #ff4267; background: #fff1f2; box-shadow: 0 2px 8px rgba(255,66,103,0.12); }
+    .tier-step.passed { border-color: #86efac; background: #f0fdf4; }
+    .pkg-group { border: 1px solid var(--neutral-200); border-radius: 12px; padding: 14px; margin-bottom: 12px; background: #fff; }
+    .pkg-group.locked { background: #f8fafc; opacity: 0.85; border-style: dashed; }
+    .pkg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .pkg-vouchers { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .v-card { border: 1px solid #e2e8f0; border-left: 4px solid #ff4267; border-radius: 10px; padding: 10px 12px; background: #fff; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+    .v-card.ship { border-left-color: #0284c7; }
+    .v-btn { border: 0; border-radius: 7px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; background: #ff4267; color: #fff; }
+    .v-btn.copy { background: #f1f5f9; color: #0f172a; }
+    .v-btn:disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; }
   </style>
     <script src="../shared/js/jml-banner-ambient.js" defer></script>
   </head>
@@ -71,7 +92,12 @@
     <aside class="card" aria-label="Thông tin tài khoản">
       <div class="avatar" id="avatar">?</div>
       <p class="info-name" id="infoName"></p>
-      <span class="badge" id="infoRole"></span>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin: 6px 0 12px;">
+        <span class="badge" id="infoRole" style="margin:0;"></span>
+        <span class="badge" id="infoRankBadge" style="margin:0; background:#fef3c7; color:#b45309; border-color:#fde68a;">🥉 Hạng Đồng</span>
+      </div>
+      <div class="info-row"><span>Tổng chi tiêu đã mua</span><span id="infoTotalSpent" style="color:#e11d48; font-weight:800;">0 ₫</span></div>
+      <div class="info-row"><span>Số đơn hàng</span><span id="infoOrdersCount">0 đơn</span></div>
       <div class="info-row"><span>Tên đăng nhập</span><span id="infoUsername"></span></div>
       <div class="info-row"><span>Số điện thoại</span><span id="infoPhone"></span></div>
       <div class="info-row"><span>Email</span><span id="infoEmail"></span></div>
@@ -80,6 +106,20 @@
     </aside>
 
     <div class="stack">
+      <!-- Hạng Thành Viên (Đồng / Bạc / Vàng / Kim Cương) dựa theo số tiền đã mua -->
+      <section class="card" id="membershipSection">
+        <h2>👑 Hạng Thành Viên &amp; Lộ Trình Thăng Hạng</h2>
+        <p class="sub">Tự động xét hạng Đồng, Bạc, Vàng, Kim Cương dựa trên tổng số tiền đơn hàng bạn đã mua.</p>
+        <div id="membershipContainer"></div>
+      </section>
+
+      <!-- Kho Gói Voucher Theo Hạng Thành Viên -->
+      <section class="card" id="voucherPackagesSection">
+        <h2>🎟️ Gói Voucher Ưu Đãi Theo Hạng Thành Viên</h2>
+        <p class="sub">Thứ hạng càng cao — gói mã giảm phí vận chuyển &amp; giảm giá sản phẩm càng lớn!</p>
+        <div id="voucherPackagesContainer"></div>
+      </section>
+
       <!-- Form sửa hồ sơ -->
       <section class="card">
         <h2>Chỉnh sửa thông tin cá nhân</h2>
@@ -206,6 +246,145 @@
       $('infoEmail').textContent = u.email || 'Chưa cập nhật';
       $('infoAddress').textContent = u.address || 'Chưa cập nhật';
       $('infoCreated').textContent = u.created_at || '—';
+      renderMembershipAndVouchers(u);
+    }
+
+    function formatVnd(n) {
+      return Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+    }
+
+    window.copyTierVoucher = function (code) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(code).catch(function () {});
+      }
+      toast('📋 Đã sao chép mã ' + code + '!');
+    };
+
+    window.useTierVoucherNow = function (code) {
+      localStorage.setItem('PRESELECT_VOUCHER', code);
+      toast('🎉 Đã chọn mã ' + code + '! Đang mở Giỏ hàng...');
+      setTimeout(function () {
+        window.location.href = '../buyer/cart.html';
+      }, 400);
+    };
+
+    function renderMembershipAndVouchers(u) {
+      var mem = (u && u.membership) || {
+        rank: u.rank || 'Đồng',
+        tier_code: 'dong',
+        tier_level: 0,
+        icon: '🥉',
+        perks: 'Tặng gói voucher khởi đầu giảm 15K phí ship & 50K sản phẩm',
+        total_spent: u.total_spent || 0,
+        total_spent_formatted: formatVnd(u.total_spent || 0),
+        orders_count: u.orders_count || 0,
+        next_rank: 'Bạc',
+        next_icon: '🥈',
+        next_threshold: 2000000,
+        amount_to_next: Math.max(0, 2000000 - (u.total_spent || 0)),
+        progress_percent: 0,
+        tiers: [
+          { level: 0, code: 'dong', rank: 'Đồng', icon: '🥉', min_spent: 0 },
+          { level: 1, code: 'bac', rank: 'Bạc', icon: '🥈', min_spent: 2000000 },
+          { level: 2, code: 'vang', rank: 'Vàng', icon: '🥇', min_spent: 10000000 },
+          { level: 3, code: 'kim_cuong', rank: 'Kim Cương', icon: '💎', min_spent: 30000000 }
+        ],
+        voucher_packages: []
+      };
+
+      var rankBadge = $('infoRankBadge');
+      if (rankBadge) {
+        rankBadge.textContent = (mem.icon || '🥉') + ' Hạng ' + mem.rank;
+        var styles = {
+          dong: 'background:#fef3c7;color:#92400e;border-color:#fde68a;',
+          bac: 'background:#f1f5f9;color:#334155;border-color:#cbd5e1;',
+          vang: 'background:#fef9c3;color:#a16207;border-color:#fde047;',
+          kim_cuong: 'background:#ecfeff;color:#0e7490;border-color:#67e8f9;'
+        };
+        rankBadge.setAttribute('style', 'margin:0;' + (styles[mem.tier_code] || styles.dong));
+      }
+      if ($('infoTotalSpent')) $('infoTotalSpent').textContent = mem.total_spent_formatted || formatVnd(mem.total_spent);
+      if ($('infoOrdersCount')) $('infoOrdersCount').textContent = (mem.orders_count || 0) + ' đơn';
+
+      var mBox = $('membershipContainer');
+      if (mBox) {
+        var nextText = mem.next_rank
+          ? ('Mua thêm <strong>' + formatVnd(mem.amount_to_next) + '</strong> để thăng lên <strong>' + (mem.next_icon || '') + ' Hạng ' + mem.next_rank + '</strong> (' + formatVnd(mem.next_threshold) + ')')
+          : '🎉 Chúc mừng! Bạn đã đạt đỉnh cao <strong>💎 Hạng Kim Cương</strong> với toàn bộ đặc quyền VIP cao nhất!';
+
+        var stepsHtml = (mem.tiers || []).map(function (t) {
+          var cls = t.level === mem.tier_level ? 'active' : (t.level < mem.tier_level ? 'passed' : '');
+          var tag = t.level === mem.tier_level ? '<span style="color:#e11d48;font-weight:800;">• Hiện tại</span>' : (t.level < mem.tier_level ? '<span style="color:#16a34a;font-weight:700;">✓ Đã đạt</span>' : '<span style="color:#64748b;">Chưa đạt</span>');
+          return '<div class="tier-step ' + cls + '">' +
+            '<div style="font-weight:800;font-size:13px;">' + t.icon + ' ' + t.rank + '</div>' +
+            '<div style="color:#64748b;font-size:11px;margin:2px 0;">Từ ' + formatVnd(t.min_spent) + '</div>' +
+            '<div style="font-size:11px;">' + tag + '</div>' +
+          '</div>';
+        }).join('');
+
+        mBox.innerHTML =
+          '<div class="tier-hero tier-' + (mem.tier_code || 'dong') + '">' +
+            '<div>' +
+              '<div style="font-size:11px;opacity:.9;text-transform:uppercase;font-weight:700;">Hạng thành viên hiện tại</div>' +
+              '<div style="font-size:22px;font-weight:800;margin-top:2px;">' + (mem.icon || '🥉') + ' Hạng ' + mem.rank + '</div>' +
+              '<div style="font-size:12px;opacity:.92;margin-top:4px;">' + (mem.perks || '') + '</div>' +
+            '</div>' +
+            '<div style="text-align:right;">' +
+              '<div style="font-size:11px;opacity:.85;">Tổng tiền đã mua tích lũy</div>' +
+              '<div style="font-size:20px;font-weight:800;">' + (mem.total_spent_formatted || formatVnd(mem.total_spent)) + '</div>' +
+              '<div style="font-size:11.5px;opacity:.9;">' + (mem.orders_count || 0) + ' đơn hàng hợp lệ</div>' +
+            '</div>' +
+          '</div>' +
+          '<div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:12.5px;color:#334155;">' +
+              '<span>' + nextText + '</span>' +
+              '<strong>' + (mem.progress_percent || 0) + '%</strong>' +
+            '</div>' +
+            '<div class="tier-progress-track"><div class="tier-progress-fill" style="width:' + Math.min(100, mem.progress_percent || 0) + '%"></div></div>' +
+          '</div>' +
+          '<div class="tier-steps">' + stepsHtml + '</div>';
+      }
+
+      var vBox = $('voucherPackagesContainer');
+      if (vBox) {
+        var pkgs = mem.voucher_packages || [];
+        vBox.innerHTML = pkgs.map(function (pkg) {
+          var unlocked = !!pkg.unlocked;
+          var statusBadge = unlocked
+            ? '<span style="background:#dcfce7;color:#166534;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;">✓ Đã mở khóa</span>'
+            : '<span style="background:#f1f5f9;color:#64748b;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;">🔒 Mở khóa khi đạt ' + formatVnd(pkg.min_spent) + '</span>';
+
+          var cards = (pkg.vouchers || []).map(function (v) {
+            var isShip = v.type === 'shipping';
+            var typeTag = isShip
+              ? '<span style="font-size:10.5px;font-weight:800;color:#0284c7;">🚚 LOẠI 1: PHÍ SHIP</span>'
+              : '<span style="font-size:10.5px;font-weight:800;color:#e11d48;">🎟️ LOẠI 2: SẢN PHẨM</span>';
+            var actions = unlocked
+              ? '<div style="display:flex;gap:6px;">' +
+                  '<button type="button" class="v-btn copy" onclick="copyTierVoucher(\'' + v.code + '\')">Sao chép</button>' +
+                  '<button type="button" class="v-btn" onclick="useTierVoucherNow(\'' + v.code + '\')">Dùng ngay →</button>' +
+                '</div>'
+              : '<button type="button" class="v-btn" disabled>🔒 Cần Hạng ' + pkg.tier_name + '</button>';
+
+            return '<div class="v-card ' + (isShip ? 'ship' : '') + '">' +
+              '<div>' +
+                typeTag +
+                '<div style="font-weight:800;font-size:14px;margin-top:2px;color:#0f172a;">' + v.code + ' — ' + v.label + '</div>' +
+                '<div style="font-size:11.5px;color:#64748b;margin-top:2px;">' + v.desc + '</div>' +
+              '</div>' +
+              actions +
+            '</div>';
+          }).join('');
+
+          return '<div class="pkg-group ' + (unlocked ? '' : 'locked') + '">' +
+            '<div class="pkg-head">' +
+              '<div style="font-weight:800;font-size:14px;">' + pkg.icon + ' Gói Đặc Quyền Hạng ' + pkg.tier_name + ' <span style="font-weight:500;font-size:12px;color:#64748b;">(Chi tiêu từ ' + formatVnd(pkg.min_spent) + ')</span></div>' +
+              statusBadge +
+            '</div>' +
+            '<div class="pkg-vouchers">' + cards + '</div>' +
+          '</div>';
+        }).join('');
+      }
     }
 
     function fillForm(u) {
@@ -271,6 +450,8 @@
       return API.get('/api/user/me').then(function (data) {
         renderInfo(data.user);
         fillForm(data.user);
+        var merged = Object.assign({}, Auth.getUser() || {}, data.user);
+        Auth.setSession(merged);
         $('loading').style.display = 'none';
         $('content').style.display = '';
       }).catch(function (err) {

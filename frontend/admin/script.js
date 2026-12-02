@@ -453,8 +453,13 @@ async function handleAdminLoginSubmit(e) {
     const alertEl = document.getElementById('adminAuthAlert');
     alertEl.classList.add('hidden');
 
-    const username = document.getElementById('adminLoginUser').value.trim();
+    const username = document.getElementById('adminLoginUser').value;
     const password = document.getElementById('adminLoginPass').value;
+    if (/\s/.test(username)) {
+        alertEl.textContent = '❌ Tên đăng nhập không được chứa dấu cách (phải đúng từng ký tự)!';
+        alertEl.className = 'mb-4 p-3 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-200 block';
+        return;
+    }
 
     try {
         const res = await fetch(`${API_BASE_URL}/api/auth/login`, {

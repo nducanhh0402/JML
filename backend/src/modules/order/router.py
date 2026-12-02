@@ -458,17 +458,39 @@ def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Di
             except Exception:
                 pass
 
-        # 11. Cập nhật hoặc thêm mới Khách hàng vào bảng `customers`
+        # 11. Cập nhật hoặc thêm mới Khách hàng vào bảng `customers` (tự động tính lại tổng chi tiêu & thăng hạng Đồng/Bạc/Vàng/Kim Cương)
         cursor.execute("SELECT * FROM customers WHERE phone = ?;", (buyer_phone,))
         existing_cust = cursor.fetchone()
 
+        cursor.execute(
+            """
+            SELECT COUNT(*) AS cnt,
+                   COALESCE(SUM(CASE WHEN LOWER(status) != 'cancelled' THEN numeric_total ELSE 0 END), 0) AS spent
+            FROM orders
+            WHERE buyer_phone = ? OR (user_id IS NOT NULL AND user_id = ?);
+            """,
+            (buyer_phone, user_id or -1),
+        )
+        agg = cursor.fetchone()
+        cum_orders = int((agg.get("cnt") if isinstance(agg, dict) else agg[0]) or 1) if agg else 1
+        cum_spent = int((agg.get("spent") if isinstance(agg, dict) else agg[1]) or numeric_total) if agg else numeric_total
+        cum_spent_str = format_vnd(cum_spent)
+
+        if cum_spent >= 30_000_000:
+            calc_rank, calc_badge = "Kim Cương", "bg-cyan-50 text-cyan-700 border-cyan-300"
+        elif cum_spent >= 10_000_000:
+            calc_rank, calc_badge = "Vàng", "bg-yellow-50 text-yellow-700 border-yellow-300"
+        elif cum_spent >= 2_000_000:
+            calc_rank, calc_badge = "Bạc", "bg-slate-100 text-slate-700 border-slate-300"
+        else:
+            calc_rank, calc_badge = "Đồng", "bg-amber-50 text-amber-700 border-amber-200"
+
         if existing_cust:
-            new_count = (existing_cust.get("orders_count") or 0) + 1
             cursor.execute("""
                 UPDATE customers
-                SET orders_count = ?, total_spent = ?, address = ?
+                SET orders_count = ?, total_spent = ?, `rank` = ?, rank_badge = ?, address = ?
                 WHERE cust_key = ?;
-            """, (new_count, total_formatted, buyer_address, existing_cust["cust_key"]))
+            """, (cum_orders, cum_spent_str, calc_rank, calc_badge, buyer_address, existing_cust["cust_key"]))
         else:
             cust_num = random.randint(100, 999)
             cust_key = f"CUST-{cust_num}"
@@ -477,7 +499,7 @@ def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Di
                     cust_key, id_display, name, phone, email, avatar,
                     `rank`, rank_badge, joined, orders_count, total_spent,
                     status, status_badge, address, is_banned
-                ) VALUES (?, ?, ?, ?, ?, ?, 'Đồng', 'bg-neutral-100 text-neutral-600 border-neutral-200', ?, 1, ?, 'Hoạt động', 'bg-emerald-50 text-emerald-600', ?, 0);
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Hoạt động', 'bg-emerald-50 text-emerald-600', ?, 0);
             """, (
                 cust_key,
                 f"#{cust_key}",
@@ -485,8 +507,11 @@ def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Di
                 buyer_phone,
                 f"{buyer_phone}@gmail.com",
                 "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=80&h=80&q=80",
+                calc_rank,
+                calc_badge,
                 date_only,
-                total_formatted,
+                cum_orders,
+                cum_spent_str,
                 buyer_address,
             ))
 
