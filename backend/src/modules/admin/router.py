@@ -356,6 +356,7 @@ def create_or_approve_product(payload: ProductCreate):
     cursor = conn.cursor()
     clean_shop_name = (payload.shop_name or "JML Official Store").strip()
 
+    stock_val = payload.stock if payload.stock is not None else 100
     cursor.execute("""
         INSERT INTO products (category, title, price, original_price, discount, rating, sold, total_stock, images_json, angles_json, exclusive, shop_name, is_flash_sale, status)
         VALUES (?, ?, ?, ?, ?, 5.0, 0, ?, ?, ?, 'Mới Lên Kệ', ?, ?, 'approved');
@@ -365,13 +366,17 @@ def create_or_approve_product(payload: ProductCreate):
         payload.price,
         orig_price,
         discount_str,
-        payload.stock if payload.stock is not None else 100,
+        stock_val,
         json.dumps(images),
         json.dumps(angles),
         clean_shop_name,
         1 if payload.is_flash_sale else 0
     ))
     new_id = cursor.lastrowid
+    try:
+        cursor.execute("UPDATE products SET stock = ? WHERE id = ?;", (stock_val, new_id))
+    except Exception:
+        pass
     conn.commit()
     conn.close()
 
@@ -400,6 +405,7 @@ def update_product(product_id: int, payload: ProductCreate):
 
     conn = get_db_connection()
     cursor = conn.cursor()
+    stock_val = payload.stock if payload.stock is not None else 100
     cursor.execute("""
         UPDATE products
         SET category = ?, title = ?, price = ?, original_price = ?, discount = ?,
@@ -411,13 +417,17 @@ def update_product(product_id: int, payload: ProductCreate):
         payload.price,
         orig_price,
         discount_str,
-        payload.stock if payload.stock is not None else 100,
+        stock_val,
         json.dumps(images),
         json.dumps(angles),
         clean_shop_name,
         1 if payload.is_flash_sale else 0,
         product_id
     ))
+    try:
+        cursor.execute("UPDATE products SET stock = ? WHERE id = ?;", (stock_val, product_id))
+    except Exception:
+        pass
     conn.commit()
     conn.close()
 

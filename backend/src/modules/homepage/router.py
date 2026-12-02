@@ -97,6 +97,7 @@ GROUP BY category;
 # ==============================================================================
 def _product_to_dict(r):
     """Chuyển đổi một row sản phẩm từ database sang dictionary chuẩn API response."""
+    avail_stock = int(r["stock"]) if ("stock" in r and r["stock"] is not None) else int(r["total_stock"] or 0)
     return {
         "id": r["id"],
         "category": r["category"],
@@ -107,7 +108,8 @@ def _product_to_dict(r):
         "rating": r["rating"],
         "sold": r["sold"],
         "soldCount": r["sold"],
-        "totalStock": r["total_stock"],
+        "stock": avail_stock,
+        "totalStock": avail_stock,
         "images": json.loads(r["images_json"]) if r["images_json"] else [],
         "angles": json.loads(r["angles_json"]) if r["angles_json"] else [],
         "exclusive": r["exclusive"] or "Chính Hãng",

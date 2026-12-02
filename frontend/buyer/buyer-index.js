@@ -1425,12 +1425,11 @@ function openProductDetail(productId) {
     "Cận cảnh",
     "Thực tế",
   ];
-  const totalStockVal = Number(product.totalStock ?? 100);
-  const soldVal = Number(product.sold ?? product.soldCount ?? 0);
+  const totalStockVal = Number(product.totalStock ?? product.total_stock ?? 100);
   const availableStock =
     product.stock !== undefined && product.stock !== null
       ? Math.max(0, Number(product.stock))
-      : Math.max(0, totalStockVal - soldVal);
+      : Math.max(0, totalStockVal);
   product.availableStock = availableStock;
   currentDetailQty = availableStock > 0 ? 1 : 0;
   const isOutOfStock = availableStock <= 0;
@@ -2957,21 +2956,28 @@ async function loadUserOrdersList() {
 
   let phone = "";
   let name = "";
+  let userId = null;
+  const authUser = typeof Auth !== "undefined" ? Auth.getUser() : null;
+  const authToken = typeof Auth !== "undefined" ? Auth.getToken() : (localStorage.getItem("JML_ACCESS_TOKEN") || localStorage.getItem("access_token"));
   const rawCust =
     localStorage.getItem("JML_CUSTOMER_USER") ||
     localStorage.getItem("JML_AUTH_USER");
-  if (rawCust) {
-    try {
-      const u = JSON.parse(rawCust);
-      if (u.phone) phone = u.phone;
-      if (u.full_name) name = u.full_name;
-    } catch (e) {}
+  const u = authUser || (rawCust ? (() => { try { return JSON.parse(rawCust); } catch (e) { return null; } })() : null);
+  if (u) {
+    if (u.id) userId = u.id;
+    if (u.phone) phone = u.phone;
+    if (u.full_name) name = u.full_name;
   }
 
   try {
-    const res = await fetch(
-      `${API_BASE_URL}/api/user/orders?phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(name)}`,
-    );
+    const qs = new URLSearchParams();
+    if (userId) qs.set("user_id", String(userId));
+    if (phone) qs.set("phone", phone);
+    if (name && !userId && !phone) qs.set("name", name);
+    const headers = {};
+    if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+    if (userId) headers["X-User-Id"] = String(userId);
+    const res = await fetch(`${API_BASE_URL}/api/user/orders?${qs.toString()}`, { headers });
     if (res.ok) {
       const data = await res.json();
       renderUserOrders(data.orders || []);

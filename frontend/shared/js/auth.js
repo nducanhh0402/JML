@@ -170,6 +170,13 @@ const Auth = {
         return 'frontend/user/profile.html';
     },
 
+    getOrdersPath: function() {
+        const p = window.location.pathname;
+        if (p.includes('/user/')) return 'orders.html';
+        if (p.includes('/buyer/') || p.includes('/admin/') || p.includes('/seller/')) return '../user/orders.html';
+        return 'frontend/user/orders.html';
+    },
+
     renderUserTopLinks: function(targetElementId = 'topAuthLinks') {
         const container = document.getElementById(targetElementId);
         if (!container) return;
@@ -225,9 +232,7 @@ const Auth = {
             const rank = user.rank || 'Đồng';
             roleBadge = `<span style="background: #0a55ab; color: #fff; padding: 2px 7px; border-radius: 9999px; font-size: 10px; font-weight: 700; margin-left: 4px;">${rank}</span>`;
             roleLinks = `
-                <a href="${userPath}#my-orders" onclick="if(window.openOrdersModal) openOrdersModal();" style="text-decoration: none; color: #cbd5e1;">Đơn Mua</a>
-                <span style="opacity: 0.3;">|</span>
-                <a href="${sellerPath}" style="text-decoration: none; color: #cbd5e1;" title="Đăng ký mở gian hàng trên JML Store">Mở Shop</a>
+                <a href="${this.getOrdersPath()}" style="text-decoration: none; color: #cbd5e1; font-weight: 600;">📦 Đơn Mua</a>
             `;
         }
 
@@ -315,11 +320,8 @@ const Auth = {
             `;
         } else {
             specialLinks = `
-                <a href="#orders" onclick="if(window.openOrdersModal) openOrdersModal();" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; color: #334155; text-decoration: none; font-size: 12px;">
+                <a href="${this.getOrdersPath()}" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; color: #334155; text-decoration: none; font-size: 12px;">
                     📦 Đơn Hàng Của Tôi
-                </a>
-                <a href="${sellerPath}" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; color: #334155; text-decoration: none; font-size: 12px;">
-                    🏪 Đăng Ký Mở Gian Hàng
                 </a>
             `;
         }

@@ -823,10 +823,15 @@ def get_user_orders(
 
         where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
-        # Đếm tổng số đơn
+        # Đếm tổng số đơn (tương thích PyMySQL DictCursor và SQLite Row)
         cursor.execute(f"SELECT COUNT(*) FROM orders {where_sql};", tuple(params))
         count_row = cursor.fetchone()
-        total_orders = count_row[0] if count_row else 0
+        if count_row is None:
+            total_orders = 0
+        elif isinstance(count_row, dict):
+            total_orders = int(next(iter(count_row.values()), 0) or 0)
+        else:
+            total_orders = int(count_row[0] or 0)
 
         # Lấy danh sách đơn theo phân trang
         page_num = int(page) if page and not hasattr(page, "default") else 1

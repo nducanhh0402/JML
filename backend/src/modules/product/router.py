@@ -211,6 +211,7 @@ def _build_product_filters_sql(
 def _serialize_product_row(r: dict) -> dict:
     """Chuyển đổi bản ghi SQL sản phẩm thành JSON chuẩn API."""
     brand_display = r.get("brand_name") or r.get("brand") or "Khác"
+    avail_stock = int(r["stock"]) if (r.get("stock") is not None) else int(r.get("total_stock") or 0)
     return {
         "id": r["id"],
         "category": r["category"],
@@ -226,7 +227,8 @@ def _serialize_product_row(r: dict) -> dict:
         "rating": r["rating"],
         "sold": r["sold"],
         "soldCount": r["sold"],
-        "totalStock": r["total_stock"],
+        "stock": avail_stock,
+        "totalStock": avail_stock,
         "images": json.loads(r["images_json"]) if r.get("images_json") else [],
         "angles": json.loads(r["angles_json"]) if r.get("angles_json") else [],
         "exclusive": r.get("exclusive") or "Bán Chạy",
