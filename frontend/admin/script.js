@@ -403,10 +403,99 @@ const HASH_TAB_MAP = {
     '#customers': 'view-customers'
 };
 
+const TAB_HASH_MAP = {
+    'view-dashboard': '#dashboard',
+    'view-shops': '#shops',
+    'view-categories': '#categories',
+    'view-orders': '#orders',
+    'view-disputes': '#disputes',
+    'view-payouts': '#payouts',
+    'view-customers': '#customers'
+};
+
+const ADMIN_MODAL_IDS = [
+    'shopDetailModal',
+    'orderDetailModal',
+    'customerDetailModal',
+    'campaignModal',
+    'addProductModal',
+    'addCustomerModal'
+];
+
+let activeAdminTab = 'view-dashboard';
+let activeAdminModal = null;
+
+function getHashForAdminTab(tabId) {
+    return TAB_HASH_MAP[tabId] || '#dashboard';
+}
+
+function closeAllAdminModalsDOM() {
+    ADMIN_MODAL_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+    });
+    activeAdminModal = null;
+    document.body.style.overflow = '';
+}
+
+function applyAdminTabDOM(tabId) {
+    if (!document.getElementById(tabId)) {
+        tabId = 'view-dashboard';
+    }
+    activeAdminTab = tabId;
+    const allViews = document.querySelectorAll('.tab-view');
+    const allNavItems = document.querySelectorAll('.nav-item[data-tab]');
+
+    allViews.forEach(view => {
+        if (view.id === tabId) {
+            view.classList.remove('hidden');
+        } else {
+            view.classList.add('hidden');
+        }
+    });
+
+    allNavItems.forEach(nav => {
+        if (nav.getAttribute('data-tab') === tabId) {
+            nav.classList.add('active');
+        } else {
+            nav.classList.remove('active');
+        }
+    });
+}
+
+function handleAdminPopState(event) {
+    const state = event.state;
+    if (state && state.adminPortal) {
+        const targetTab = state.tab && document.getElementById(state.tab) ? state.tab : 'view-dashboard';
+        if (targetTab !== activeAdminTab) {
+            applyAdminTabDOM(targetTab);
+            syncWithFastAPI();
+        }
+        if (state.modal && ADMIN_MODAL_IDS.includes(state.modal)) {
+            toggleModal(state.modal, { fromHistory: true, forceOpen: true });
+        } else {
+            closeAllAdminModalsDOM();
+        }
+        return;
+    }
+
+    closeAllAdminModalsDOM();
+    const hash = window.location.hash;
+    const targetTab = (hash && HASH_TAB_MAP[hash]) ? HASH_TAB_MAP[hash] : 'view-dashboard';
+    if (targetTab !== activeAdminTab) {
+        applyAdminTabDOM(targetTab);
+        syncWithFastAPI();
+    }
+}
+
 function handleHashRouting() {
     const hash = window.location.hash;
     if (hash && HASH_TAB_MAP[hash]) {
-        switchTab(HASH_TAB_MAP[hash], false);
+        const targetTab = HASH_TAB_MAP[hash];
+        if (targetTab !== activeAdminTab) {
+            applyAdminTabDOM(targetTab);
+            syncWithFastAPI();
+        }
     }
 }
 
@@ -510,13 +599,20 @@ document.addEventListener('DOMContentLoaded', () => {
     initRevenueChart();
     initCategoryChart();
     initGlobalSearch();
-    handleHashRouting();
+
+    const initialTab = (window.location.hash && HASH_TAB_MAP[window.location.hash])
+        ? HASH_TAB_MAP[window.location.hash]
+        : 'view-dashboard';
+    applyAdminTabDOM(initialTab);
+    history.replaceState({ adminPortal: true, tab: initialTab, modal: null }, '', getHashForAdminTab(initialTab));
+
     const isAuthed = checkAdminAuthSession();
     if (isAuthed) {
         syncWithFastAPI();
     }
 });
 
+window.addEventListener('popstate', handleAdminPopState);
 window.addEventListener('hashchange', handleHashRouting);
 
 // Tự động đồng bộ khi chuyển tab hoặc có tín hiệu storage từ trang User
@@ -538,45 +634,30 @@ function initSidebarTabs() {
         item.addEventListener('click', (e) => {
             e.preventDefault();
             const targetTab = item.getAttribute('data-tab');
-            const href = item.getAttribute('href');
-            if (href) {
-                history.replaceState(null, '', href);
-            }
-            switchTab(targetTab, false);
+            switchTab(targetTab, true);
         });
     });
 }
 
 /**
- * Chuyển đổi sang màn hình Tab tương ứng
+ * Chuyển đổi sang màn hình Tab tương ứng và lưu vào history để Back lại đúng 1 bước
  */
-function switchTab(tabId, updateHash = true) {
+function switchTab(tabId, pushHistory = true) {
     if (!document.getElementById(tabId)) {
         tabId = 'view-dashboard';
     }
-    const allViews = document.querySelectorAll('.tab-view');
-    const allNavItems = document.querySelectorAll('.nav-item[data-tab]');
+    const hadOpenModal = Boolean(activeAdminModal || (history.state && history.state.modal));
+    closeAllAdminModalsDOM();
 
-    allViews.forEach(view => {
-        if (view.id === tabId) {
-            view.classList.remove('hidden');
-        } else {
-            view.classList.add('hidden');
-        }
-    });
+    if (pushHistory && (tabId !== activeAdminTab || hadOpenModal)) {
+        history.pushState(
+            { adminPortal: true, tab: tabId, modal: null },
+            '',
+            getHashForAdminTab(tabId)
+        );
+    }
 
-    allNavItems.forEach(nav => {
-        if (nav.getAttribute('data-tab') === tabId) {
-            nav.classList.add('active');
-            if (updateHash) {
-                const href = nav.getAttribute('href');
-                if (href) history.replaceState(null, '', href);
-            }
-        } else {
-            nav.classList.remove('active');
-        }
-    });
-
+    applyAdminTabDOM(tabId);
     syncWithFastAPI();
 }
 
@@ -905,17 +986,35 @@ function filterFullOrders() {
 }
 
 /**
- * Điều khiển đóng/mở Modal
+ * Điều khiển đóng/mở Modal (đồng bộ Browser History để bấm Back đóng Modal trước)
  */
-function toggleModal(modalId) {
+function toggleModal(modalId, options = {}) {
+    const { fromHistory = false, forceOpen = null } = options;
     const modal = document.getElementById(modalId);
     if (!modal) return;
-    
-    modal.classList.toggle('hidden');
-    if (!modal.classList.contains('hidden')) {
+
+    const isCurrentlyHidden = modal.classList.contains('hidden');
+    const shouldOpen = forceOpen !== null ? Boolean(forceOpen) : isCurrentlyHidden;
+
+    if (shouldOpen) {
+        closeAllAdminModalsDOM();
+        modal.classList.remove('hidden');
+        activeAdminModal = modalId;
         document.body.style.overflow = 'hidden';
+        if (!fromHistory && (!(history.state && history.state.adminPortal && history.state.modal === modalId))) {
+            history.pushState(
+                { adminPortal: true, tab: activeAdminTab, modal: modalId },
+                '',
+                getHashForAdminTab(activeAdminTab)
+            );
+        }
     } else {
+        modal.classList.add('hidden');
+        if (activeAdminModal === modalId) activeAdminModal = null;
         document.body.style.overflow = '';
+        if (!fromHistory && history.state && history.state.adminPortal && history.state.modal === modalId) {
+            history.back();
+        }
     }
 }
 

@@ -45,7 +45,7 @@ tailwind.config = {
         <div>
             <!-- Brand Logo -->
             <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200">
-                <a href="#dashboard" onclick="switchSellerTab('view-dashboard')" class="flex items-center gap-3">
+                <a href="#dashboard" onclick="switchSellerTab('view-dashboard'); return false;" class="flex items-center gap-3">
                     <img src="jml-store-icon.svg" alt="JML Store Logo" class="w-10 h-10 object-contain shrink-0">
                     <div class="flex flex-col min-w-0">
                         <span class="font-extrabold text-base tracking-tight text-slate-900 leading-none">
@@ -493,8 +493,74 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
         let currentSellerUser = null;
         let currentShopData = null;
 
+        const SELLER_HASH_TO_TAB = {
+            '#dashboard': 'view-dashboard',
+            '#profile': 'view-profile',
+            '#products': 'view-products',
+            '#orders': 'view-orders',
+            '#wallet': 'view-wallet'
+        };
+        const SELLER_TAB_TO_HASH = {
+            'view-dashboard': '#dashboard',
+            'view-profile': '#profile',
+            'view-products': '#products',
+            'view-orders': '#orders',
+            'view-wallet': '#wallet'
+        };
+        let activeSellerTab = 'view-dashboard';
+        let activeSellerModal = null;
+
+        function applySellerTabDOM(tabId) {
+            if (!document.getElementById(tabId)) {
+                tabId = 'view-dashboard';
+            }
+            activeSellerTab = tabId;
+            document.querySelectorAll('.seller-tab').forEach(sec => {
+                sec.classList.toggle('hidden', sec.id !== tabId);
+            });
+            document.querySelectorAll('.nav-item[data-tab]').forEach(nav => {
+                nav.classList.toggle('active', nav.getAttribute('data-tab') === tabId);
+            });
+        }
+
+        function closeSellerModalDOM() {
+            const modal = document.getElementById('sellerAddProductModal');
+            if (modal) modal.classList.add('hidden');
+            activeSellerModal = null;
+        }
+
+        window.addEventListener('popstate', (event) => {
+            const st = event.state;
+            if (st && st.sellerPortal) {
+                const targetTab = st.tab && document.getElementById(st.tab) ? st.tab : 'view-dashboard';
+                if (targetTab !== activeSellerTab) {
+                    applySellerTabDOM(targetTab);
+                    syncSellerDashboard();
+                }
+                if (st.modal === 'sellerAddProductModal') {
+                    openAddProductModal(true);
+                } else {
+                    closeSellerModalDOM();
+                }
+                return;
+            }
+            closeSellerModalDOM();
+            const hashTab = SELLER_HASH_TO_TAB[window.location.hash] || 'view-dashboard';
+            if (hashTab !== activeSellerTab) {
+                applySellerTabDOM(hashTab);
+                syncSellerDashboard();
+            }
+        });
+
         document.addEventListener('DOMContentLoaded', () => {
             if (window.lucide) lucide.createIcons();
+            const initialTab = SELLER_HASH_TO_TAB[window.location.hash] || 'view-dashboard';
+            applySellerTabDOM(initialTab);
+            history.replaceState(
+                { sellerPortal: true, tab: initialTab, modal: null },
+                '',
+                SELLER_TAB_TO_HASH[initialTab] || '#dashboard'
+            );
             const hasUser = loadSellerSession();
             syncSellerDashboard();
             if (!hasUser) {
@@ -846,22 +912,41 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
             } catch (e) {}
         }
 
-        function switchSellerTab(tabId) {
-            document.querySelectorAll('.seller-tab').forEach(sec => {
-                sec.classList.toggle('hidden', sec.id !== tabId);
-            });
-            document.querySelectorAll('.nav-item[data-tab]').forEach(nav => {
-                nav.classList.toggle('active', nav.getAttribute('data-tab') === tabId);
-            });
+        function switchSellerTab(tabId, options = {}) {
+            const { pushHistory = true } = typeof options === 'boolean' ? { pushHistory: options } : options;
+            if (!document.getElementById(tabId)) {
+                tabId = 'view-dashboard';
+            }
+            const hadModal = Boolean(activeSellerModal || (history.state && history.state.modal));
+            closeSellerModalDOM();
+            if (pushHistory && (tabId !== activeSellerTab || hadModal)) {
+                history.pushState(
+                    { sellerPortal: true, tab: tabId, modal: null },
+                    '',
+                    SELLER_TAB_TO_HASH[tabId] || '#dashboard'
+                );
+            }
+            applySellerTabDOM(tabId);
             syncSellerDashboard();
         }
 
-        function openAddProductModal() {
+        function openAddProductModal(fromHistory = false) {
             document.getElementById('sellerAddProductModal').classList.remove('hidden');
+            activeSellerModal = 'sellerAddProductModal';
+            if (!fromHistory && !(history.state && history.state.sellerPortal && history.state.modal === 'sellerAddProductModal')) {
+                history.pushState(
+                    { sellerPortal: true, tab: activeSellerTab, modal: 'sellerAddProductModal' },
+                    '',
+                    SELLER_TAB_TO_HASH[activeSellerTab] || '#dashboard'
+                );
+            }
         }
 
-        function closeAddProductModal() {
-            document.getElementById('sellerAddProductModal').classList.add('hidden');
+        function closeAddProductModal(fromHistory = false) {
+            closeSellerModalDOM();
+            if (!fromHistory && history.state && history.state.sellerPortal && history.state.modal === 'sellerAddProductModal') {
+                history.back();
+            }
         }
 
         async function handleSellerAddProduct(e) {

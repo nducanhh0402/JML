@@ -595,11 +595,54 @@
         // Pending delete target: { type: 'category' | 'brand', id: number, item: object }
         let deleteTarget = null;
 
+        function closeAllCatalogModalsDOM() {
+            ['categoryModal', 'brandModal', 'confirmDeleteModal'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            document.body.style.overflow = '';
+            deleteTarget = null;
+        }
+
+        function pushCatalogHistory(tab, modalId = null) {
+            history.pushState(
+                { catPage: true, tab: tab || currentTab, modal: modalId },
+                '',
+                `#${tab || currentTab}`
+            );
+        }
+
+        window.addEventListener('popstate', (event) => {
+            const st = event.state;
+            if (st && st.catPage) {
+                if (st.tab && st.tab !== currentTab) {
+                    switchCatalogTab(st.tab, false);
+                }
+                closeAllCatalogModalsDOM();
+                if (st.modal) {
+                    const modalEl = document.getElementById(st.modal);
+                    if (modalEl) {
+                        modalEl.classList.remove('hidden');
+                        document.body.style.overflow = 'hidden';
+                    }
+                }
+            } else {
+                closeAllCatalogModalsDOM();
+                const hashTab = window.location.hash === '#brands' ? 'brands' : 'categories';
+                if (hashTab !== currentTab) {
+                    switchCatalogTab(hashTab, false);
+                }
+            }
+        });
+
         // =====================================================================
         // KHỞI CHẠY TRANG
         // =====================================================================
         document.addEventListener('DOMContentLoaded', async () => {
             initLucide();
+            const initialTab = window.location.hash === '#brands' ? 'brands' : 'categories';
+            switchCatalogTab(initialTab, false);
+            history.replaceState({ catPage: true, tab: initialTab, modal: null }, '', `#${initialTab}`);
             await reloadCatalogData();
         });
 
@@ -688,8 +731,14 @@
         }
 
         // Switch Tab giữa Danh mục và Thương hiệu
-        function switchCatalogTab(tab) {
+        function switchCatalogTab(tab, pushHistory = true) {
+            const changed = tab !== currentTab;
+            const hadModal = Boolean(history.state && history.state.modal);
+            closeAllCatalogModalsDOM();
             currentTab = tab;
+            if (pushHistory && (changed || hadModal)) {
+                pushCatalogHistory(tab, null);
+            }
             const btnCats = document.getElementById('tabBtnCategories');
             const btnBrands = document.getElementById('tabBtnBrands');
             const secCats = document.getElementById('sectionCategories');
@@ -918,6 +967,7 @@
 
             document.getElementById('categoryModal').classList.remove('hidden');
             document.body.style.overflow = 'hidden';
+            pushCatalogHistory(currentTab, 'categoryModal');
             setTimeout(() => document.getElementById('catCode').focus(), 100);
             initLucide();
         }
@@ -938,13 +988,17 @@
 
             document.getElementById('categoryModal').classList.remove('hidden');
             document.body.style.overflow = 'hidden';
+            pushCatalogHistory(currentTab, 'categoryModal');
             setTimeout(() => document.getElementById('catName').focus(), 100);
             initLucide();
         }
 
-        function closeCategoryModal() {
+        function closeCategoryModal(fromHistory = false) {
             document.getElementById('categoryModal').classList.add('hidden');
             document.body.style.overflow = '';
+            if (!fromHistory && history.state && history.state.catPage && history.state.modal === 'categoryModal') {
+                history.back();
+            }
         }
 
         async function handleSaveCategory(e) {
@@ -1037,6 +1091,7 @@
 
             document.getElementById('brandModal').classList.remove('hidden');
             document.body.style.overflow = 'hidden';
+            pushCatalogHistory(currentTab, 'brandModal');
             setTimeout(() => document.getElementById('brandCode').focus(), 100);
             initLucide();
         }
@@ -1058,13 +1113,17 @@
 
             document.getElementById('brandModal').classList.remove('hidden');
             document.body.style.overflow = 'hidden';
+            pushCatalogHistory(currentTab, 'brandModal');
             setTimeout(() => document.getElementById('brandName').focus(), 100);
             initLucide();
         }
 
-        function closeBrandModal() {
+        function closeBrandModal(fromHistory = false) {
             document.getElementById('brandModal').classList.add('hidden');
             document.body.style.overflow = '';
+            if (!fromHistory && history.state && history.state.catPage && history.state.modal === 'brandModal') {
+                history.back();
+            }
         }
 
         function updateBrandLogoPreview(url) {
@@ -1188,6 +1247,7 @@
 
             modal.classList.remove('hidden');
             document.body.style.overflow = 'hidden';
+            pushCatalogHistory(currentTab, 'confirmDeleteModal');
             initLucide();
         }
 
@@ -1223,13 +1283,17 @@
 
             modal.classList.remove('hidden');
             document.body.style.overflow = 'hidden';
+            pushCatalogHistory(currentTab, 'confirmDeleteModal');
             initLucide();
         }
 
-        function closeConfirmDeleteModal() {
+        function closeConfirmDeleteModal(fromHistory = false) {
             document.getElementById('confirmDeleteModal').classList.add('hidden');
             document.body.style.overflow = '';
             deleteTarget = null;
+            if (!fromHistory && history.state && history.state.catPage && history.state.modal === 'confirmDeleteModal') {
+                history.back();
+            }
         }
 
         async function executeDeleteAction() {

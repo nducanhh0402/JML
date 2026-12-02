@@ -969,10 +969,30 @@
       let currentUser = null;
       let pendingDeleteId = null;
 
+      function closeAllAddressModalsDOM() {
+        document.getElementById("addressModal")?.classList.remove("show");
+        document.getElementById("deleteConfirmModal")?.classList.remove("show");
+        pendingDeleteId = null;
+      }
+
+      window.addEventListener("popstate", (event) => {
+        const st = event.state;
+        if (st && st.addressesPage && st.modal === "addressModal") {
+          document.getElementById("deleteConfirmModal")?.classList.remove("show");
+          document.getElementById("addressModal")?.classList.add("show");
+        } else if (st && st.addressesPage && st.modal === "deleteConfirmModal") {
+          document.getElementById("addressModal")?.classList.remove("show");
+          document.getElementById("deleteConfirmModal")?.classList.add("show");
+        } else {
+          closeAllAddressModalsDOM();
+        }
+      });
+
       // ──────────────────────────────────────────────────────────────────────
       // 1. KHỞI TẠO
       // ──────────────────────────────────────────────────────────────────────
       document.addEventListener("DOMContentLoaded", async () => {
+        history.replaceState({ addressesPage: true, modal: null }, "", window.location.href);
         // Lấy thông tin user đăng nhập
         currentUser =
           (typeof Auth !== "undefined" ? Auth.getUser() : null) ||
@@ -1165,6 +1185,9 @@
 
         clearFormErrors();
         document.getElementById("addressModal").classList.add("show");
+        if (!(history.state && history.state.addressesPage && history.state.modal === "addressModal")) {
+          history.pushState({ addressesPage: true, modal: "addressModal" }, "", window.location.href);
+        }
       }
 
       function openEditAddressModal(id) {
@@ -1195,10 +1218,16 @@
 
         clearFormErrors();
         document.getElementById("addressModal").classList.add("show");
+        if (!(history.state && history.state.addressesPage && history.state.modal === "addressModal")) {
+          history.pushState({ addressesPage: true, modal: "addressModal" }, "", window.location.href);
+        }
       }
 
-      function closeAddressModal() {
+      function closeAddressModal(fromHistory = false) {
         document.getElementById("addressModal").classList.remove("show");
+        if (!fromHistory && history.state && history.state.addressesPage && history.state.modal === "addressModal") {
+          history.back();
+        }
       }
 
       // ──────────────────────────────────────────────────────────────────────
@@ -1387,11 +1416,17 @@
           desc.innerHTML = `Bạn có chắc muốn xóa địa chỉ của <strong>"${escapeHtml(item.recipient_name)}"</strong> (${escapeHtml(item.street_address)}) không?`;
         }
         document.getElementById("deleteConfirmModal").classList.add("show");
+        if (!(history.state && history.state.addressesPage && history.state.modal === "deleteConfirmModal")) {
+          history.pushState({ addressesPage: true, modal: "deleteConfirmModal" }, "", window.location.href);
+        }
       }
 
-      function closeDeleteConfirmModal() {
+      function closeDeleteConfirmModal(fromHistory = false) {
         pendingDeleteId = null;
         document.getElementById("deleteConfirmModal").classList.remove("show");
+        if (!fromHistory && history.state && history.state.addressesPage && history.state.modal === "deleteConfirmModal") {
+          history.back();
+        }
       }
 
       async function executeDeleteAddress() {

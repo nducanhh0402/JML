@@ -1393,7 +1393,8 @@ let currentDetailQty = 1;
 let currentSelectedColor = "";
 let currentSelectedVersion = "";
 
-function openProductDetail(productId) {
+function openProductDetail(productId, options = {}) {
+  const { fromHistory = false } = options;
   const product = getProductById(productId);
   if (!product) return;
   currentDetailProduct = product;
@@ -1768,21 +1769,37 @@ function openProductDetail(productId) {
   if (cartContainer) cartContainer.classList.remove("active");
   homeContainer.classList.remove("active");
   detailContainer.classList.add("active");
-  window.location.hash = "product/" + product.id;
+  const targetHash = "#product/" + product.id;
+  if (!fromHistory && window.location.hash !== targetHash) {
+    history.pushState(
+      { buyerHome: true, view: "detail", productId: product.id, cat: activeRecommendCategory },
+      "",
+      targetHash
+    );
+  }
   window.scrollTo({ top: 0, behavior: "smooth" });
 
   // Gắn listener hover cho các card liên quan
   attachHoverCarouselListeners(detailContainer);
 }
 
-function showHomeView() {
+function showHomeView(fromHistory = false) {
   const detailContainer = document.getElementById("view-product-detail");
   const homeContainer = document.getElementById("view-home");
   const cartContainer = document.getElementById("view-cart");
   if (detailContainer) detailContainer.classList.remove("active");
   if (cartContainer) cartContainer.classList.remove("active");
   if (homeContainer) homeContainer.classList.add("active");
-  window.location.hash = "";
+  if (!fromHistory && window.location.hash) {
+    const baseHash = activeRecommendCategory && activeRecommendCategory !== "all"
+      ? `#cat/${encodeURIComponent(activeRecommendCategory)}`
+      : `${window.location.pathname}${window.location.search}`;
+    history.pushState(
+      { buyerHome: true, view: "home", cat: activeRecommendCategory || "all" },
+      "",
+      baseHash
+    );
+  }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -2010,22 +2027,8 @@ async function submitSpaProductReview(e, productId) {
   }
 }
 
-// Xử lý URL hash để đồng bộ SPA (nút Back/Forward của trình duyệt)
-function checkUrlHash() {
-  const hash = window.location.hash;
-  if (hash.startsWith("#product/")) {
-    const id = hash.replace("#product/", "");
-    if (id) openProductDetail(id);
-  } else if (hash === "#cart") {
-    window.location.replace("cart.html");
-  } else {
-    showHomeView();
-  }
-}
-
-window.addEventListener("hashchange", checkUrlHash);
-
-function filterCategory(cat, element) {
+// Xử lý URL hash & popstate để đồng bộ SPA (nút Back/Forward của trình duyệt lùi đúng 1 bước)
+function applyRecommendCategoryDOM(cat, element = null) {
   activeRecommendCategory = cat;
   document.querySelectorAll(".recommend-tabs .tab-btn").forEach((btn) => {
     const btnCat = btn.getAttribute("onclick");
@@ -2040,6 +2043,58 @@ function filterCategory(cat, element) {
     }
   });
   renderRecommendProducts(cat);
+}
+
+function checkUrlHash(fromHistory = true) {
+  const hash = window.location.hash;
+  if (hash.startsWith("#product/")) {
+    const id = hash.replace("#product/", "");
+    if (id) openProductDetail(id, { fromHistory });
+  } else if (hash === "#cart") {
+    window.location.replace("cart.html");
+  } else if (hash.startsWith("#cat/")) {
+    const cat = decodeURIComponent(hash.replace("#cat/", "")) || "all";
+    showHomeView(true);
+    applyRecommendCategoryDOM(cat, null);
+  } else {
+    showHomeView(true);
+    applyRecommendCategoryDOM("all", null);
+  }
+}
+
+function handleBuyerIndexPopState(event) {
+  const st = event.state;
+  if (st && st.buyerHome) {
+    if (st.view === "detail" && st.productId) {
+      openProductDetail(st.productId, { fromHistory: true });
+    } else {
+      showHomeView(true);
+      applyRecommendCategoryDOM(st.cat || "all", null);
+    }
+    return;
+  }
+  checkUrlHash(true);
+}
+
+window.addEventListener("popstate", handleBuyerIndexPopState);
+window.addEventListener("hashchange", () => checkUrlHash(true));
+
+function filterCategory(cat, element, options = {}) {
+  const { pushHistory = true } = options;
+  const normalizedCat = cat || "all";
+  const prevCat = activeRecommendCategory;
+  applyRecommendCategoryDOM(normalizedCat, element || null);
+
+  if (pushHistory && normalizedCat !== prevCat) {
+    const nextUrl = normalizedCat === "all"
+      ? `${window.location.pathname}${window.location.search}`
+      : `#cat/${encodeURIComponent(normalizedCat)}`;
+    history.pushState(
+      { buyerHome: true, view: "home", cat: normalizedCat },
+      "",
+      nextUrl
+    );
+  }
 }
 
 function scrollToRecommend() {
@@ -3356,8 +3411,10 @@ renderRecommendProducts("all");
 loadProductsFromFastAPI();
 
 // Kiểm tra URL hash khi mở trang lần đầu
-if (window.location.hash.startsWith("#product/") || window.location.hash === "#cart") {
-  checkUrlHash();
+if (window.location.hash.startsWith("#product/") || window.location.hash === "#cart" || window.location.hash.startsWith("#cat/")) {
+  checkUrlHash(true);
+} else {
+  history.replaceState({ buyerHome: true, view: "home", cat: activeRecommendCategory || "all" }, "", window.location.href);
 }
 
 

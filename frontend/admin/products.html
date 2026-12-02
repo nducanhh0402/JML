@@ -794,12 +794,18 @@
             previewImg.classList.add('hidden');
             if (imageFileInfo) imageFileInfo.classList.add('hidden');
             document.getElementById('productModal').classList.remove('hidden');
+            if (!(history.state && history.state.adminProdPage && history.state.modal === 'productModal')) {
+                history.pushState({ adminProdPage: true, modal: 'productModal' }, '', window.location.href);
+            }
             if (window.lucide) lucide.createIcons();
         }
 
-        function closeModal() {
+        function closeModal(fromHistory = false) {
             clearFormError();
             document.getElementById('productModal').classList.add('hidden');
+            if (!fromHistory && history.state && history.state.adminProdPage && history.state.modal === 'productModal') {
+                history.back();
+            }
         }
 
         async function openEditModal(id) {
@@ -830,6 +836,9 @@
             }
 
             document.getElementById('productModal').classList.remove('hidden');
+            if (!(history.state && history.state.adminProdPage && history.state.modal === 'productModal')) {
+                history.pushState({ adminProdPage: true, modal: 'productModal' }, '', window.location.href);
+            }
             if (window.lucide) lucide.createIcons();
         }
 
@@ -946,9 +955,19 @@
             }
         }
 
+        window.addEventListener('popstate', (event) => {
+            const st = event.state;
+            if (st && st.adminProdPage && st.modal === 'productModal') {
+                document.getElementById('productModal').classList.remove('hidden');
+            } else {
+                closeModal(true);
+            }
+        });
+
         // Init on DOM ready
         window.addEventListener('DOMContentLoaded', async () => {
             if (window.lucide) lucide.createIcons();
+            history.replaceState({ adminProdPage: true, modal: null }, '', window.location.href);
             await loadCategories();
             await fetchProducts();
         });
