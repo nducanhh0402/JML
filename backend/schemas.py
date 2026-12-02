@@ -10,9 +10,20 @@ class ProductCreate(BaseModel):
     price: int
     original_price: Optional[int] = None
     image: str = "https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=800&q=80"
+    images: Optional[List[str]] = None
+    video_url: Optional[str] = ""
+    video_duration: Optional[float] = None
     shop_name: str = "AB Technology Ltd"
     is_flash_sale: bool = False
     stock: int = 100
+
+
+class MallApplicationCreate(BaseModel):
+    shop_key: str
+    tax_code: Optional[str] = ""
+    business_license: Optional[str] = ""
+    brand_cert: Optional[str] = ""
+    note: Optional[str] = ""
 
 
 class OrderItemCreate(BaseModel):

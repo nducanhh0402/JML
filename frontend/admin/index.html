@@ -67,12 +67,12 @@ tailwind.config = {
     <script src="../shared/js/auth.js"></script>
     <script>
         // Chặn trang quản trị ngay lập tức nếu chưa đăng nhập hoặc không phải Admin
-        if (!Auth.requireAdmin({ loginUrl: '../auth/index.html', forbiddenRedirect: '../user/index.html' })) {
+        if (!Auth.requireAdmin({ loginUrl: '../auth/index.html', forbiddenRedirect: '../auth/index.html' })) {
             document.documentElement.style.display = 'none';
         }
     </script>
     <!-- Custom Script -->
-    <script src="script.js?v=20261127" defer></script>
+    <script src="script.js?v=20261203" defer></script>
     <script src="../shared/js/jml-banner-ambient.js" defer></script>
   </head>
 <body data-theme-role="admin" class="h-full flex overflow-hidden text-neutral-900 text-sm antialiased">

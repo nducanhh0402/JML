@@ -67,6 +67,10 @@ def _get_sellable_product(cursor, product_id: int):
     product = cursor.fetchone()
     if not product:
         raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm.")
+    if product.get("status") == "locked":
+        raise HTTPException(
+            status_code=400, detail="Sản phẩm đang tạm ngưng bán"
+        )
     if product.get("status") != "approved":
         raise HTTPException(
             status_code=400, detail="Sản phẩm hiện không được phép bán hoặc đang tạm ngừng kinh doanh."
@@ -407,6 +411,8 @@ def validate_cart(payload: CartValidationRequest):
             product = cursor.fetchone()
             if not product:
                 errors.append(f"Sản phẩm #{item.product_id} không còn tồn tại.")
+            elif product.get("status") == "locked":
+                errors.append("Sản phẩm đang tạm ngưng bán")
             elif product.get("status") != "approved":
                 errors.append(
                     f"Sản phẩm '{product['title']}' hiện đang tạm ngừng kinh doanh."

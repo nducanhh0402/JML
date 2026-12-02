@@ -240,6 +240,11 @@ def execute_order_creation_transaction(conn, payload_data: Dict[str, Any]) -> Di
 
             # Kiểm tra trạng thái sản phẩm
             prod_status = product.get("status") or "approved"
+            if prod_status == "locked":
+                raise HTTPException(
+                    status_code=400,
+                    detail="Sản phẩm đang tạm ngưng bán"
+                )
             if prod_status != "approved":
                 raise HTTPException(
                     status_code=400,

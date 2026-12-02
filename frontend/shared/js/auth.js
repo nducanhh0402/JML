@@ -63,6 +63,16 @@ const Auth = {
     // -------------------------------------------------------------------------
     setSession: function(user, token = null) {
         if (!user) return;
+        const prevUser = this.getUser();
+        const prevId = prevUser && prevUser.id ? String(prevUser.id) : null;
+        const nextId = user && user.id ? String(user.id) : null;
+
+        // Xóa sạch key của các vai trò cũ để tránh xung đột phiên giữa 3 trang Buyer / Seller / Admin
+        ['JML_ADMIN_USER', 'JML_SELLER_USER', 'JML_CUSTOMER_USER'].forEach(k => localStorage.removeItem(k));
+        if (prevId && nextId && prevId !== nextId) {
+            ['JML_CART_ITEMS', 'APPLIED_VOUCHER', 'APPLIED_VOUCHERS', 'PRESELECT_VOUCHER'].forEach(k => localStorage.removeItem(k));
+        }
+
         const userStr = JSON.stringify(user);
         localStorage.setItem('JML_AUTH_USER', userStr);
         localStorage.setItem('user', userStr);
@@ -87,7 +97,7 @@ const Auth = {
     },
 
     logout: function(redirectUrl = null) {
-        // Xóa sạch toàn bộ key session trong LocalStorage
+        // Xóa sạch toàn bộ key session + giỏ hàng + voucher trong LocalStorage để không dính dữ liệu trang trước
         const keysToRemove = [
             'JML_AUTH_USER',
             'JML_ADMIN_USER',
@@ -97,27 +107,30 @@ const Auth = {
             'JML_ACCESS_TOKEN',
             'access_token',
             'token_type',
-            'auth_login_at'
+            'auth_login_at',
+            'JML_CART_ITEMS',
+            'APPLIED_VOUCHER',
+            'APPLIED_VOUCHERS',
+            'PRESELECT_VOUCHER'
         ];
         keysToRemove.forEach(k => localStorage.removeItem(k));
 
         window.dispatchEvent(new Event('auth_state_changed'));
 
-        // Chuyển hướng theo yêu cầu
+        // Chuyển hướng theo yêu cầu (dùng replace để không bị lỗi hiển thị trang trước khi bấm Back)
         if (redirectUrl === false) {
             return;
         }
 
         if (typeof redirectUrl === 'string' && redirectUrl) {
-            window.location.href = redirectUrl;
+            window.location.replace(redirectUrl);
         } else {
-            // Mặc định chuyển về trang đăng nhập kèm thông báo
-            const isInSubDir = window.location.pathname.includes('/admin/') || 
-                               window.location.pathname.includes('/user/') || 
-                               window.location.pathname.includes('/buyer/') || 
+            const isInSubDir = window.location.pathname.includes('/admin/') ||
+                               window.location.pathname.includes('/user/') ||
+                               window.location.pathname.includes('/buyer/') ||
                                window.location.pathname.includes('/seller/');
             const targetLogin = isInSubDir ? '../auth/index.html?message=logged_out' : 'frontend/auth/index.html?message=logged_out';
-            window.location.href = targetLogin;
+            window.location.replace(targetLogin);
         }
     },
 
@@ -126,24 +139,23 @@ const Auth = {
     // -------------------------------------------------------------------------
     requireAdmin: function(options = {}) {
         const loginUrl = options.loginUrl || '../auth/index.html';
-        const forbiddenRedirect = options.forbiddenRedirect || '../user/index.html';
+        const forbiddenRedirect = options.forbiddenRedirect || '../auth/index.html';
         const user = this.getUser();
         const token = this.getToken();
 
-        // 1. Chưa đăng nhập -> Chuyển ngay về trang đăng nhập
+        // 1. Chưa đăng nhập -> Chuyển ngay về trang đăng nhập Admin
         if (!user || !token) {
             console.warn('Chưa đăng nhập! Đang chuyển hướng về trang đăng nhập...');
-            window.location.href = `${loginUrl}?redirect=admin&error=unauthorized`;
+            window.location.replace(`${loginUrl}?redirect=admin&error=unauthorized`);
             return false;
         }
 
-        // 2. Đã đăng nhập nhưng không phải admin -> Chặn khách vào trang quản trị
+        // 2. Đã đăng nhập nhưng không phải admin -> Chặn và điều hướng tới màn đăng nhập tài khoản Admin
         const role = this.getRole();
         if (role !== 'admin') {
             console.warn(`Chặn truy cập: Vai trò '${role}' không có quyền Admin.`);
-            // Hiển thị thông báo chặn và chuyển hướng
-            alert(`⛔ TRUY CẬP BỊ TỪ CHỐI!\n\nTrang quản trị chỉ dành riêng cho Quản Trị Viên (Admin).\nTài khoản hiện tại của bạn là: "${user.full_name || user.username}" (Vai trò: ${role.toUpperCase()}).\nBạn sẽ được chuyển về trang mua sắm.`);
-            window.location.href = `${forbiddenRedirect}?error=forbidden&role=${encodeURIComponent(role)}`;
+            const sep = forbiddenRedirect.includes('?') ? '&' : '?';
+            window.location.replace(`${forbiddenRedirect}${sep}redirect=admin&error=forbidden&role=${encodeURIComponent(role)}`);
             return false;
         }
 
@@ -399,5 +411,12 @@ document.addEventListener('DOMContentLoaded', () => {
 window.addEventListener('auth_state_changed', () => {
     if (document.getElementById('topAuthLinks') || document.querySelector('.top-links')) {
         Auth.renderUserTopLinks('topAuthLinks');
+    }
+});
+
+// Chống lỗi hiển thị trang cũ từ bfcache khi người dùng đăng xuất / bấm nút Back giữa 3 trang
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+        window.location.reload();
     }
 });

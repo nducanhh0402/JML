@@ -43,11 +43,11 @@ def auth_login(payload: LoginRequest):
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    # Kiểm tra nghiêm ngặt: KHÔNG cho phép dấu cách thừa đầu/cuối/giữa và phải đúng từng ký tự
+    # Kiểm tra nghiêm ngặt: KHÔNG cho phép dấu cách thừa đầu/cuối/giữa ở cả tài khoản và mật khẩu
     raw_identifier = payload.username
     raw_password = payload.password
 
-    if any(ch.isspace() for ch in raw_identifier):
+    if not raw_identifier or not raw_password or any(ch.isspace() for ch in raw_identifier) or any(ch.isspace() for ch in raw_password):
         conn.close()
         raise HTTPException(
             status_code=401,

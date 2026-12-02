@@ -1176,10 +1176,12 @@
       const err = params.get('error');
       const msg = params.get('message');
       const tab = params.get('tab') || params.get('mode');
+      const redirectParam = params.get('redirect');
       if (err === 'unauthorized') {
         showAlert('auth-guard-alert', 'warning', 'Vui lòng đăng nhập để tiếp tục truy cập trang này.');
       } else if (err === 'forbidden') {
-        showAlert('auth-guard-alert', 'error', 'Tài khoản của bạn không có quyền truy cập trang quản trị.');
+        const targetLabel = redirectParam === 'admin' ? 'Quản trị viên (Admin)' : redirectParam === 'seller' ? 'Chủ Shop (Seller)' : 'phù hợp';
+        showAlert('auth-guard-alert', 'error', `Tài khoản hiện tại không có quyền truy cập trang đích. Vui lòng đăng nhập bằng tài khoản ${targetLabel} bên dưới.`);
       } else if (msg === 'logged_out') {
         showAlert('auth-guard-alert', 'success', 'Bạn đã đăng xuất thành công.');
       }
@@ -1193,13 +1195,21 @@
         return;
       }
       const user = Auth.getUser();
+      const params = new URLSearchParams(window.location.search);
+      const redirectParam = params.get('redirect');
+      const role = String(user.role || '').toLowerCase();
+      // Nếu người dùng đang muốn vào trang Admin/Seller nhưng phiên hiện tại thuộc vai trò khác -> cho phép đăng nhập thẳng tài khoản mới
+      if ((redirectParam === 'admin' && role !== 'admin') || (redirectParam === 'seller' && role !== 'seller' && role !== 'admin')) {
+        bar.classList.remove('show');
+        return;
+      }
       $('session-user-name').textContent = user.full_name || user.username;
       $('session-user-role').textContent = roleLabel(user.role);
       const btn = $('modal-role-redirect-btn');
       const target = getTargetUrl(user.role);
-      btn.textContent = user.role === 'admin' ? 'Vào trang Quản trị →'
-        : user.role === 'seller' ? 'Vào Kênh Người bán →' : 'Vào trang Mua sắm →';
-      btn.onclick = () => { window.location.href = target; };
+      btn.textContent = role === 'admin' ? 'Vào trang Quản trị →'
+        : role === 'seller' ? 'Vào Kênh Người bán →' : 'Vào trang Mua sắm →';
+      btn.onclick = () => { window.location.replace(target); };
       bar.classList.add('show');
     }
 
@@ -1222,7 +1232,9 @@
       const userErr = !username.trim()
         ? 'Vui lòng nhập tên đăng nhập, email hoặc SĐT.'
         : (/\s/.test(username) ? 'Tên đăng nhập không được chứa dấu cách (phải nhập chính xác từng ký tự).' : '');
-      const passErr = !password ? 'Vui lòng nhập mật khẩu.' : '';
+      const passErr = !password
+        ? 'Vui lòng nhập mật khẩu.'
+        : (/\s/.test(password) ? 'Mật khẩu không được chứa dấu cách (phải nhập chính xác từng ký tự).' : '');
       const ok = setErr('login-username', userErr) & setErr('login-password', passErr);
       if (!ok) return;
 
@@ -1232,7 +1244,7 @@
         const data = await postAuth('/api/auth/login', { username, password });
         Auth.setSession(data.user, data.access_token);
         toast('Đăng nhập thành công! Đang chuyển trang...');
-        setTimeout(() => { window.location.href = getTargetUrl(data.user.role); }, 350);
+        setTimeout(() => { window.location.replace(getTargetUrl(data.user.role)); }, 300);
       } catch (err) {
         showAlert('form-alert', 'error', err.message);
       } finally {
