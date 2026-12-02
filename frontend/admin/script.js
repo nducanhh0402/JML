@@ -46,7 +46,7 @@ async function syncWithFastAPI() {
     try {
         const authHdrs = getAdminAuthHeaders();
         const [ordersRes, custRes, prodsRes, metricsRes, shopsRes, pendingRes] = await Promise.all([
-            fetch(`${API_BASE_URL}/api/admin/orders`, { headers: authHdrs }),
+            fetch(`${API_BASE_URL}/api/admin/orders?limit=100`, { headers: authHdrs }),
             fetch(`${API_BASE_URL}/api/admin/customers`, { headers: authHdrs }),
             fetch(`${API_BASE_URL}/api/products`),
             fetch(`${API_BASE_URL}/api/admin/metrics`, { headers: authHdrs }),
@@ -349,6 +349,8 @@ function updateAdminMetrics(metrics) {
 
     const elCustBanned = document.getElementById('statCustBanned');
     if (elCustBanned) elCustBanned.textContent = metrics.banned_customers;
+
+    updateAdminCharts(metrics);
 }
 
 /**
@@ -1247,6 +1249,80 @@ function approveQuick(element, successMessage) {
     }
 }
 
+let revenueChartInstance = null;
+let categoryChartInstance = null;
+
+function parseVndNumber(val) {
+    if (typeof val === 'number') return val;
+    const clean = String(val || '0').replace(/[^0-9]/g, '');
+    return parseInt(clean, 10) || 0;
+}
+
+function updateAdminCharts(metrics) {
+    const formatMoney = (val) => (!val || val === 0) ? '0 ₫' : val.toLocaleString('vi-VN') + ' ₫';
+
+    // 1. Tính GMV & Hoa hồng 12 tháng từ ORDERS_DATABASE
+    const monthlyGmv = new Array(12).fill(0);
+    const orders = Object.values(ORDERS_DATABASE || {});
+    orders.forEach((o) => {
+        if (o.status === 'cancelled') return;
+        const amt = (typeof o.numeric_total === 'number' && o.numeric_total > 0)
+            ? o.numeric_total
+            : parseVndNumber(o.total);
+        const rawDate = String(o.created_at || o.time || o.time_info || '');
+        const mMatch = rawDate.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        const monthIdx = mMatch ? Math.min(11, Math.max(0, parseInt(mMatch[2], 10) - 1)) : 10;
+        monthlyGmv[monthIdx] += amt;
+    });
+
+    const sumMonthly = monthlyGmv.reduce((a, b) => a + b, 0);
+    if (sumMonthly === 0 && metrics && metrics.total_gmv > 0) {
+        monthlyGmv[10] = metrics.total_gmv;
+    }
+    const monthlyRev = monthlyGmv.map((v) => Math.round(v * 0.07));
+
+    if (revenueChartInstance) {
+        revenueChartInstance.data.datasets[0].data = monthlyGmv;
+        revenueChartInstance.data.datasets[1].data = monthlyRev;
+        revenueChartInstance.update();
+    }
+
+    // 2. Tính tỷ trọng GMV theo Phân hạng Shop từ SHOPS_DATABASE
+    let mallGmv = 0;
+    let favGmv = 0;
+    let stdGmv = 0;
+    const shops = Object.values(SHOPS_DATABASE || {});
+    shops.forEach((s) => {
+        const gmvVal = parseVndNumber(s.gmv);
+        const badge = String(s.badge || '').toUpperCase();
+        if (badge.includes('MALL')) {
+            mallGmv += gmvVal;
+        } else if (badge.includes('YÊU THÍCH') || badge.includes('YEU THICH')) {
+            favGmv += gmvVal;
+        } else {
+            stdGmv += gmvVal;
+        }
+    });
+
+    const totalShopGmv = mallGmv + favGmv + stdGmv;
+    if (categoryChartInstance) {
+        categoryChartInstance.data.datasets[0].data =
+            totalShopGmv > 0 ? [mallGmv, favGmv, stdGmv] : [0, 0, 0];
+        categoryChartInstance.update();
+    }
+
+    const mallPct = totalShopGmv > 0 ? Math.round((mallGmv / totalShopGmv) * 100) : 0;
+    const favPct = totalShopGmv > 0 ? Math.round((favGmv / totalShopGmv) * 100) : 0;
+    const stdPct = totalShopGmv > 0 ? Math.max(0, 100 - mallPct - favPct) : 0;
+
+    const elMall = document.getElementById('tierMallStat');
+    const elFav = document.getElementById('tierFavStat');
+    const elStd = document.getElementById('tierStdStat');
+    if (elMall) elMall.textContent = `${mallPct}% (${formatMoney(mallGmv)})`;
+    if (elFav) elFav.textContent = `${favPct}% (${formatMoney(favGmv)})`;
+    if (elStd) elStd.textContent = `${stdPct}% (${formatMoney(stdGmv)})`;
+}
+
 /**
  * Khởi tạo biểu đồ GMV Toàn Sàn vs Doanh thu Hoa hồng Sàn 12 tháng
  */
@@ -1255,7 +1331,7 @@ function initRevenueChart() {
     if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
-    new Chart(ctx, {
+    revenueChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
             labels: [
@@ -1329,13 +1405,13 @@ function initCategoryChart() {
     if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
-    new Chart(ctx, {
+    categoryChartInstance = new Chart(ctx, {
         type: 'doughnut',
         data: {
             labels: ['JML Mall (Chính hãng)', 'Shop Yêu Thích+ (Uy tín)', 'Shop Tiêu Chuẩn'],
             datasets: [{
                 data: [0, 0, 0],
-                backgroundColor: ['#0a55ab', '#ff4267', '#ffb347'],
+                backgroundColor: ['#c92a22', '#d49b1a', '#39522a'],
                 borderWidth: 0,
                 hoverOffset: 4
             }]

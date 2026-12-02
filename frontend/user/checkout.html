@@ -1332,17 +1332,33 @@
           <!-- Danh sách sản phẩm -->
           <div class="summary-items" id="summaryItemsList"></div>
 
-          <!-- Mã giảm giá kết nối API -->
+          <!-- Mã giảm giá kết nối API (Hỗ trợ 2 loại: 1. Phí ship, 2. Phí sản phẩm) -->
           <div class="voucher-box">
+            <div style="font-size: 12px; font-weight: 700; color: var(--secondary); margin-bottom: 6px;">🎟️ Áp dụng cùng lúc 2 loại Voucher</div>
             <div class="voucher-row">
-              <input type="text" id="voucherInput" class="voucher-input" placeholder="MÃ GIẢM GIÁ (VD: FREESHIP)" />
+              <input type="text" id="voucherInput" class="voucher-input" placeholder="Nhập mã Ship hoặc Sản phẩm..." />
               <button type="button" id="btnApplyVoucher" class="btn-apply-voucher" onclick="applyVoucher()">Áp Dụng</button>
             </div>
-            <div class="voucher-hints">
-              <span class="voucher-chip" onclick="quickVoucher('FREESHIP')">FREESHIP (Miễn ship)</span>
-              <span class="voucher-chip" onclick="quickVoucher('JML50K')">JML50K (-50k)</span>
-              <span class="voucher-chip" onclick="quickVoucher('GIAM10')">GIAM10 (-10%)</span>
-              <span class="voucher-chip" onclick="quickVoucher('JML100')">JML100 (-100k)</span>
+            <div style="font-size: 11px; font-weight: 700; color: #0369a1; margin-top: 8px;">Loại 1: Mã giảm phí ship</div>
+            <div class="voucher-hints" style="margin-top: 4px;">
+              <span class="voucher-chip" onclick="quickVoucher('FREESHIP')">🚚 FREESHIP (-30K ship)</span>
+              <span class="voucher-chip" onclick="quickVoucher('SHIP15K')">🚚 SHIP15K (-15K ship)</span>
+            </div>
+            <div style="font-size: 11px; font-weight: 700; color: #166534; margin-top: 8px;">Loại 2: Mã giảm giá sản phẩm</div>
+            <div class="voucher-hints" style="margin-top: 4px;">
+              <span class="voucher-chip" onclick="quickVoucher('JML50K')">🎟️ JML50K (-50k)</span>
+              <span class="voucher-chip" onclick="quickVoucher('GIAM10')">🎟️ GIAM10 (-10%)</span>
+              <span class="voucher-chip" onclick="quickVoucher('VIP100K')">🎟️ VIP100K (-100k)</span>
+            </div>
+            <div id="appliedVouchersContainer" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+              <div id="checkoutShippingVoucherTag" style="display:none; justify-content:space-between; align-items:center; background:#e0f2fe; border:1px solid #7dd3fc; color:#0369a1; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:700;">
+                <span id="checkoutShippingVoucherLabel">🚚 Phí ship</span>
+                <button type="button" onclick="removeCheckoutVoucher('shipping')" style="background:none; border:none; color:#0369a1; cursor:pointer; font-weight:800;">✕ Bỏ</button>
+              </div>
+              <div id="checkoutProductVoucherTag" style="display:none; justify-content:space-between; align-items:center; background:#dcfce7; border:1px solid #86efac; color:#166534; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:700;">
+                <span id="checkoutProductVoucherLabel">🎟️ Sản phẩm</span>
+                <button type="button" onclick="removeCheckoutVoucher('product')" style="background:none; border:none; color:#166534; cursor:pointer; font-weight:800;">✕ Bỏ</button>
+              </div>
             </div>
           </div>
 
@@ -1356,8 +1372,16 @@
               <span>Phí vận chuyển:</span>
               <strong id="shippingFeeText">30.000 ₫</strong>
             </div>
+            <div class="calc-line discount" id="shippingDiscountLine" style="display:none; color:#0369a1;">
+              <span>🚚 Giảm phí vận chuyển:</span>
+              <strong id="shippingDiscountText">- 0 ₫</strong>
+            </div>
+            <div class="calc-line discount" id="productDiscountLine" style="display:none; color:#166534;">
+              <span>🎟️ Giảm giá sản phẩm:</span>
+              <strong id="productDiscountText">- 0 ₫</strong>
+            </div>
             <div class="calc-line discount">
-              <span>Giảm giá ưu đãi:</span>
+              <span>Tổng giảm giá ưu đãi:</span>
               <strong id="discountText">- 0 ₫</strong>
             </div>
           </div>
@@ -1474,6 +1498,8 @@
       let paymentMethod = "COD";
       let discountAmount = 0;
       let appliedCode = "";
+      let shippingVoucher = null; // Loại 1: Voucher giảm phí vận chuyển
+      let productVoucher = null;  // Loại 2: Voucher giảm giá sản phẩm
 
       // =========================================================================
       // KHỞI TẠO TRANG KHI TẢI
@@ -1493,18 +1519,37 @@
 
       function restoreAppliedVoucherFromCart() {
         try {
+          const rawDual = localStorage.getItem("APPLIED_VOUCHERS");
+          if (rawDual) {
+            const parsed = JSON.parse(rawDual);
+            if (parsed && parsed.shipping && parsed.shipping.code) {
+              shippingVoucher = parsed.shipping;
+            }
+            if (parsed && parsed.product && parsed.product.code) {
+              productVoucher = parsed.product;
+            }
+            return;
+          }
           const raw = localStorage.getItem("APPLIED_VOUCHER");
           if (!raw) return;
           const v = JSON.parse(raw);
           if (!v || !v.code) return;
           const code = String(v.code).trim().toUpperCase();
-          const inputEl = document.getElementById("voucherInput");
-          if (inputEl) inputEl.value = code;
-          appliedCode = code;
-          if (code === "FREESHIP" || v.discount_type === "shipping") {
-            discountAmount = shippingFee;
+          if (code === "FREESHIP" || code === "SHIP15K" || v.discount_type === "shipping") {
+            shippingVoucher = {
+              code,
+              discount_type: "shipping",
+              discount_value: Number(v.discount_value || v.discount_amount || shippingFee),
+              discount_amount: Number(v.discount_amount || shippingFee)
+            };
           } else {
-            discountAmount = Number(v.discount_amount || 0);
+            productVoucher = {
+              code,
+              discount_type: v.discount_type || "fixed",
+              discount_value: Number(v.discount_value || v.discount_amount || 0),
+              max_discount_amount: v.max_discount_amount || null,
+              discount_amount: Number(v.discount_amount || 0)
+            };
           }
         } catch (e) {
           console.warn("Không thể khôi phục voucher từ giỏ hàng:", e);
@@ -1741,11 +1786,36 @@
       }
 
       // =========================================================================
-      // NỐI API VOUCHER / MÃ GIẢM GIÁ
+      // NỐI API VOUCHER / MÃ GIẢM GIÁ (2 LOẠI: 1. PHÍ SHIP, 2. PHÍ SẢN PHẨM)
       // =========================================================================
       function quickVoucher(code) {
         document.getElementById("voucherInput").value = code;
         applyVoucher();
+      }
+
+      function removeCheckoutVoucher(kind) {
+        if (kind === "shipping") {
+          shippingVoucher = null;
+          showToast("Đã gỡ mã giảm phí vận chuyển");
+        } else {
+          productVoucher = null;
+          showToast("Đã gỡ mã giảm giá sản phẩm");
+        }
+        updateTotals();
+      }
+
+      function calcCheckoutProductDiscount(v, subtotal) {
+        if (!v) return 0;
+        const dtype = (v.discount_type || "fixed").toLowerCase();
+        let disc = 0;
+        if (dtype === "percent" || dtype === "percentage") {
+          const pct = Number(v.discount_value || 10);
+          const maxCap = Number(v.max_discount_amount || 999999999);
+          disc = Math.min(Math.round(subtotal * (pct / 100)), maxCap);
+        } else {
+          disc = Number(v.discount_value || v.discount_amount || 0);
+        }
+        return Math.min(disc, subtotal);
       }
 
       async function applyVoucher() {
@@ -1771,9 +1841,22 @@
 
           if (res.ok) {
             const data = await res.json();
-            discountAmount = data.discount_amount || 0;
-            appliedCode = code;
-            showToast(`🎉 ${data.message || 'Áp dụng mã ưu đãi thành công!'}`);
+            const dtype = ((data.voucher && data.voucher.discount_type) || "fixed").toLowerCase();
+            const vObj = {
+              code: code,
+              discount_type: dtype,
+              discount_value: Number((data.voucher && data.voucher.discount_value) || data.discount_amount || 0),
+              max_discount_amount: (data.voucher && data.voucher.max_discount_amount) || null,
+              discount_amount: Number(data.discount_amount || 0)
+            };
+            if (dtype === "shipping") {
+              shippingVoucher = vObj;
+              showToast(`🚚 Đã áp dụng mã phí ship ${code}!`);
+            } else {
+              productVoucher = vObj;
+              showToast(`🎟️ ${data.message || 'Áp dụng mã giảm giá sản phẩm thành công!'}`);
+            }
+            codeInput.value = "";
             updateTotals();
             btn.textContent = origText;
             btn.disabled = false;
@@ -1792,55 +1875,88 @@
         }
 
         if (code === "FREESHIP") {
-          discountAmount = shippingFee;
-          appliedCode = code;
-          showToast("🎉 Áp dụng mã FREESHIP miễn phí vận chuyển thành công!");
+          shippingVoucher = { code, discount_type: "shipping", discount_value: 30000, discount_amount: Math.min(30000, shippingFee) };
+          showToast("🚚 Áp dụng mã FREESHIP giảm phí vận chuyển thành công!");
+        } else if (code === "SHIP15K") {
+          shippingVoucher = { code, discount_type: "shipping", discount_value: 15000, discount_amount: Math.min(15000, shippingFee) };
+          showToast("🚚 Áp dụng mã SHIP15K giảm 15.000 ₫ phí ship thành công!");
         } else if (code === "JML50K") {
           if (subtotal < 100000) {
             showToast("⚠️ Mã JML50K yêu cầu đơn hàng từ 100.000 ₫!", true);
           } else {
-            discountAmount = 50000;
-            appliedCode = code;
-            showToast("🎉 Áp dụng mã JML50K giảm 50.000 ₫ thành công!");
+            productVoucher = { code, discount_type: "fixed", discount_value: 50000, discount_amount: 50000 };
+            showToast("🎟️ Áp dụng mã JML50K giảm 50.000 ₫ tiền hàng thành công!");
           }
         } else if (code === "GIAM10") {
-          discountAmount = Math.min(Math.round(subtotal * 0.1), 100000);
-          appliedCode = code;
-          showToast(`🎉 Áp dụng mã GIAM10 giảm 10% (-${formatCurrency(discountAmount)})!`);
-        } else if (code === "JML100") {
-          discountAmount = 100000;
-          appliedCode = code;
-          showToast("🎉 Áp dụng mã JML100 giảm 100.000 ₫ thành công!");
-        } else if (code === "VIP500") {
-          if (subtotal < 1000000) {
-            showToast("⚠️ Mã VIP500 yêu cầu đơn hàng từ 1.000.000 ₫!", true);
-          } else {
-            discountAmount = 500000;
-            appliedCode = code;
-            showToast("🎉 Áp dụng mã VIP500 giảm 500.000 ₫ thành công!");
-          }
+          const disc = Math.min(Math.round(subtotal * 0.1), 100000);
+          productVoucher = { code, discount_type: "percent", discount_value: 10, max_discount_amount: 100000, discount_amount: disc };
+          showToast(`🎟️ Áp dụng mã GIAM10 giảm 10% (-${formatCurrency(disc)})!`);
+        } else if (code === "VIP100K" || code === "JML100") {
+          productVoucher = { code, discount_type: "fixed", discount_value: 100000, discount_amount: 100000 };
+          showToast(`🎟️ Áp dụng mã ${code} giảm 100.000 ₫ tiền hàng thành công!`);
         } else {
-          discountAmount = 0;
-          appliedCode = "";
           showToast("⚠️ Mã giảm giá không hợp lệ hoặc đã hết lượt!", true);
         }
 
+        codeInput.value = "";
         btn.textContent = origText;
         btn.disabled = false;
         updateTotals();
       }
 
       // =========================================================================
-      // TÍNH TOÁN TIỀN HÀNG VÀ TỔNG THANH TOÁN
+      // TÍNH TOÁN TIỀN HÀNG VÀ TỔNG THANH TOÁN (TÁCH BIỆT PHÍ SHIP & SẢN PHẨM)
       // =========================================================================
       function updateTotals() {
         const subtotal = checkoutItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-        const grandTotal = Math.max(0, subtotal + shippingFee - discountAmount);
+        const shipDiscount = shippingVoucher ? Math.min(Number(shippingVoucher.discount_value || shippingVoucher.discount_amount || 0), shippingFee) : 0;
+        const prodDiscount = productVoucher ? calcCheckoutProductDiscount(productVoucher, subtotal) : 0;
+
+        discountAmount = shipDiscount + prodDiscount;
+        const codes = [];
+        if (shippingVoucher && shippingVoucher.code) codes.push(shippingVoucher.code);
+        if (productVoucher && productVoucher.code) codes.push(productVoucher.code);
+        appliedCode = codes.join(", ");
+
+        const finalProduct = Math.max(0, subtotal - prodDiscount);
+        const finalShip = Math.max(0, shippingFee - shipDiscount);
+        const grandTotal = finalProduct + finalShip;
 
         document.getElementById("subtotalText").textContent = formatCurrency(subtotal);
         document.getElementById("shippingFeeText").textContent = formatCurrency(shippingFee);
         document.getElementById("discountText").textContent = "- " + formatCurrency(discountAmount);
         document.getElementById("grandTotalText").textContent = formatCurrency(grandTotal);
+
+        // Hiển thị 2 dòng tách biệt: giảm phí ship & giảm giá sản phẩm
+        const shipLine = document.getElementById("shippingDiscountLine");
+        const shipDiscText = document.getElementById("shippingDiscountText");
+        const shipTag = document.getElementById("checkoutShippingVoucherTag");
+        const shipTagLabel = document.getElementById("checkoutShippingVoucherLabel");
+        if (shipLine && shipDiscText) {
+          shipLine.style.display = shipDiscount > 0 ? "flex" : "none";
+          shipDiscText.textContent = "- " + formatCurrency(shipDiscount);
+        }
+        if (shipTag && shipTagLabel) {
+          shipTag.style.display = shippingVoucher ? "flex" : "none";
+          if (shippingVoucher) {
+            shipTagLabel.textContent = `🚚 Ship: ${shippingVoucher.code} (-${formatCurrency(shipDiscount)})`;
+          }
+        }
+
+        const prodLine = document.getElementById("productDiscountLine");
+        const prodDiscText = document.getElementById("productDiscountText");
+        const prodTag = document.getElementById("checkoutProductVoucherTag");
+        const prodTagLabel = document.getElementById("checkoutProductVoucherLabel");
+        if (prodLine && prodDiscText) {
+          prodLine.style.display = prodDiscount > 0 ? "flex" : "none";
+          prodDiscText.textContent = "- " + formatCurrency(prodDiscount);
+        }
+        if (prodTag && prodTagLabel) {
+          prodTag.style.display = productVoucher ? "flex" : "none";
+          if (productVoucher) {
+            prodTagLabel.textContent = `🎟️ Sản phẩm: ${productVoucher.code} (-${formatCurrency(prodDiscount)})`;
+          }
+        }
 
         const codAmountEl = document.getElementById("codAmountNotice");
         if (codAmountEl) {
@@ -2037,6 +2153,7 @@
 
           localStorage.removeItem("JML_CART_ITEMS");
           localStorage.removeItem("APPLIED_VOUCHER");
+          localStorage.removeItem("APPLIED_VOUCHERS");
 
           if (data.payment_url) {
             showToast("✅ Đặt hàng thành công! Đang chuyển hướng sang VNPAY Sandbox...");
@@ -2107,6 +2224,7 @@
 
           localStorage.removeItem("JML_CART_ITEMS");
           localStorage.removeItem("APPLIED_VOUCHER");
+          localStorage.removeItem("APPLIED_VOUCHERS");
 
           if (document.getElementById("saveAddressCheck")?.checked) {
             saveNewAddressPreset({

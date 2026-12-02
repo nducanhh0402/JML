@@ -250,9 +250,11 @@
       ];
 
       // Biến trạng thái toàn cục (đồng bộ với API /api/products/filter & URL)
-      const API_BASE_URL = (window.location.origin && window.location.origin.startsWith("http"))
-        ? window.location.origin
-        : "http://127.0.0.1:8000";
+      const API_BASE_URL = window.API_BASE_URL || (
+        (window.location.origin && window.location.origin.includes(":8000"))
+          ? window.location.origin
+          : "http://127.0.0.1:8000"
+      );
 
       let allProducts = [...MOCK_PRODUCTS];
       let filteredProducts = [...MOCK_PRODUCTS];
@@ -263,7 +265,7 @@
       let currentSort = "popular";
       let searchQuery = "";
       let currentPage = 1;
-      const pageSize = 8;
+      const pageSize = 12;
 
       let serverPagination = { page: 1, page_size: pageSize, total: MOCK_PRODUCTS.length, total_pages: 2, has_next: false, has_prev: false };
       let isApiConnected = true;
@@ -1204,19 +1206,23 @@
 
       async function addToCart(event, id) {
         event.stopPropagation();
-        const p = allProducts.find(item => item.id === id);
+        const p = filteredProducts.find(item => Number(item.id) === Number(id))
+          || allProducts.find(item => Number(item.id) === Number(id));
         if (!p) return;
 
         let cart = JSON.parse(localStorage.getItem("JML_CART_ITEMS") || "[]");
-        const existing = cart.find(item => item.id === id || item.product_id === id);
+        const existing = cart.find(item => Number(item.id) === Number(id) || Number(item.product_id) === Number(id));
         if (existing) {
           existing.qty = (existing.qty || 1) + 1;
+          existing.price = Number(p.price) || existing.price || 0;
+          existing.originalPrice = Number(p.originalPrice || p.price) || existing.originalPrice || 0;
         } else {
           cart.push({
             id: p.id,
             product_id: p.id,
             title: p.title,
-            price: p.price,
+            price: Number(p.price) || 0,
+            originalPrice: Number(p.originalPrice || p.price) || 0,
             image: p.image,
             shopName: p.shopName,
             stock: p.totalStock || 100,

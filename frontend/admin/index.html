@@ -72,7 +72,7 @@ tailwind.config = {
         }
     </script>
     <!-- Custom Script -->
-    <script src="script.js" defer></script>
+    <script src="script.js?v=20261127" defer></script>
     <script src="../shared/js/jml-banner-ambient.js" defer></script>
   </head>
 <body data-theme-role="admin" class="h-full flex overflow-hidden text-neutral-900 text-sm antialiased">
@@ -334,15 +334,15 @@ tailwind.config = {
                         <div class="space-y-2 pt-3 border-t border-neutral-100 text-xs text-neutral-700">
                             <div class="flex items-center justify-between">
                                 <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-danger-500"></span><strong>JML Mall</strong> (Chính hãng)</span>
-                                <span class="font-semibold">0% (0 ₫)</span>
+                                <span id="tierMallStat" class="font-semibold">0% (0 ₫)</span>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-warning-500"></span><strong>Shop Yêu Thích+</strong> (Uy tín)</span>
-                                <span class="font-semibold">0% (0 ₫)</span>
+                                <span id="tierFavStat" class="font-semibold">0% (0 ₫)</span>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-primary-500"></span><strong>Shop Tiêu Chuẩn</strong> (Cá nhân)</span>
-                                <span class="font-semibold">0% (0 ₫)</span>
+                                <span id="tierStdStat" class="font-semibold">0% (0 ₫)</span>
                             </div>
                         </div>
                     </div>

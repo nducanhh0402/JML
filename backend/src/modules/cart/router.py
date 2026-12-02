@@ -92,7 +92,8 @@ def _serialize_cart(cursor, user_id: int):
     cursor.execute(
         """
         SELECT ci.id AS cart_item_id, ci.cart_id, ci.product_id, ci.quantity, ci.price AS cart_price,
-               p.title, p.price AS product_price, p.stock, p.total_stock, p.shop_name, p.status, p.images_json
+               p.title, p.price AS product_price, p.original_price AS product_original_price,
+               p.stock, p.total_stock, p.shop_name, p.status, p.images_json
         FROM cart_items ci
         JOIN products p ON p.id = ci.product_id
         WHERE ci.cart_id = ?
@@ -104,8 +105,12 @@ def _serialize_cart(cursor, user_id: int):
 
     items = []
     for row in rows:
-        unit_price = row.get("cart_price") if row.get("cart_price") is not None else row.get("product_price", 0)
-        qty = row.get("quantity", 1)
+        raw_cart_price = row.get("cart_price")
+        raw_prod_price = row.get("product_price")
+        unit_price = int(raw_cart_price) if (raw_cart_price is not None and int(raw_cart_price) > 0) else int(raw_prod_price or 0)
+        prod_price = int(raw_prod_price or unit_price)
+        orig_price = int(row.get("product_original_price") or prod_price or unit_price)
+        qty = int(row.get("quantity") or 1)
         subtotal = unit_price * qty
         effective_stock = row.get("total_stock") if row.get("total_stock") is not None else row.get("stock", 0)
 
@@ -117,6 +122,9 @@ def _serialize_cart(cursor, user_id: int):
             "quantity": qty,
             "price": unit_price,
             "unit_price": unit_price,
+            "cart_price": unit_price,
+            "product_price": prod_price,
+            "original_price": orig_price,
             "subtotal": subtotal,
             "stock": effective_stock,
             "total_stock": effective_stock,

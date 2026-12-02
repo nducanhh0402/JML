@@ -77,46 +77,74 @@ def get_all_shops():
     cursor.execute("SELECT * FROM shops ORDER BY shop_key DESC;")
     shop_rows = cursor.fetchall()
 
+    # Pre-aggregate sold qty & order count per product title ONCE (loại bỏ N+1 query & lỗi DictCursor)
+    cursor.execute("""
+        SELECT oi.name AS item_name,
+               COALESCE(SUM(CAST(oi.qty AS UNSIGNED)), 0) AS sold_qty,
+               COUNT(DISTINCT o.order_key) AS orders_cnt
+        FROM order_items oi
+        JOIN orders o ON oi.order_key = o.order_key
+        WHERE o.status != 'cancelled'
+        GROUP BY oi.name;
+    """)
+    item_stats_map = {}
+    for row in cursor.fetchall():
+        key_name = (row.get("item_name") or "").strip().lower()
+        if key_name:
+            item_stats_map[key_name] = (
+                int(row.get("sold_qty") or 0),
+                int(row.get("orders_cnt") or 0),
+            )
+
+    cursor.execute("SELECT * FROM products ORDER BY id DESC;")
+    all_products = cursor.fetchall()
+
+    cursor.execute("""
+        SELECT shop_name, status, numeric_total
+        FROM orders;
+    """)
+    all_orders = cursor.fetchall()
+
     shops_dict = {}
     for s in shop_rows:
         s_name = s["name"]
-        cursor.execute("SELECT * FROM products WHERE shop_name LIKE ? ORDER BY id DESC;", (f"%{s_name}%",))
-        p_rows = cursor.fetchall()
+        s_name_lower = (s_name or "").strip().lower()
+
+        p_rows = [
+            p for p in all_products
+            if s_name_lower and s_name_lower in ((p.get("shop_name") or "").lower())
+        ]
 
         products_list = []
         for p in p_rows:
-            cursor.execute("""
-                SELECT COALESCE(SUM(CAST(oi.qty AS UNSIGNED)), 0), COUNT(DISTINCT o.order_key)
-                FROM order_items oi
-                JOIN orders o ON oi.order_key = o.order_key
-                WHERE (oi.name = ? OR oi.name LIKE ?);
-            """, (p["title"], f"%{p['title']}%"))
-            item_stat = cursor.fetchone()
-            actual_sold_qty = int(item_stat[0]) if (item_stat and item_stat[0]) else 0
-            product_orders_count = int(item_stat[1]) if (item_stat and item_stat[1]) else 0
-            sold_count = max(actual_sold_qty, p["sold"] or 0)
+            title_lower = (p.get("title") or "").strip().lower()
+            actual_sold_qty, product_orders_count = item_stats_map.get(title_lower, (0, 0))
+            sold_count = max(actual_sold_qty, int(p.get("sold") or 0))
+            price_val = int(p.get("price") or 0)
 
             products_list.append({
                 "id": p["id"],
                 "name": p["title"],
                 "sku": f"SKU-{p['id']:04d}",
-                "price": f"{int(p['price']):,} ₫".replace(",", "."),
-                "numeric_price": p["price"],
-                "stock": f"{p['total_stock']} kho",
+                "price": f"{price_val:,} ₫".replace(",", "."),
+                "numeric_price": price_val,
+                "stock": f"{p.get('total_stock') or 0} kho",
                 "sold": f"Đã bán {sold_count}",
                 "sold_count": sold_count,
                 "orders_count": product_orders_count,
-                "status": "Đang bán" if p["status"] == "approved" else "Chờ duyệt"
+                "status": "Đang bán" if p.get("status") == "approved" else "Chờ duyệt"
             })
 
-        cursor.execute("""
-            SELECT COUNT(*), COALESCE(SUM(numeric_total), 0)
-            FROM orders
-            WHERE shop_name LIKE ?;
-        """, (f"%{s_name}%",))
-        o_stat = cursor.fetchone()
-        shop_orders_count = o_stat[0] if o_stat else 0
-        shop_gmv_num = int(o_stat[1]) if (o_stat and o_stat[1] is not None) else 0
+        matched_orders = [
+            o for o in all_orders
+            if s_name_lower and s_name_lower in ((o.get("shop_name") or "").lower())
+        ]
+        shop_orders_count = len(matched_orders)
+        shop_gmv_num = sum(
+            int(o.get("numeric_total") or 0)
+            for o in matched_orders
+            if (o.get("status") or "").lower() != "cancelled"
+        )
         shop_fee_num = round(shop_gmv_num * 0.07)
 
         gmv_str = f"{shop_gmv_num:,} ₫".replace(",", ".") if shop_gmv_num > 0 else "0 ₫"
@@ -145,6 +173,52 @@ def get_all_shops():
 
     conn.close()
     return {"shops": shops_dict}
+
+
+@router.get("/products")
+def get_admin_products(
+    limit: int = Query(default=5000, ge=1, le=10000),
+    status: str | None = Query(default=None),
+):
+    """Lấy toàn bộ danh sách sản phẩm trên sàn cho trang Quản lý Sản phẩm Admin (đồng bộ DB)."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if status and status.strip():
+        cursor.execute(
+            "SELECT * FROM products WHERE status = ? ORDER BY id DESC LIMIT ?;",
+            (status.strip(), limit),
+        )
+    else:
+        cursor.execute("SELECT * FROM products ORDER BY id DESC LIMIT ?;", (limit,))
+    rows = cursor.fetchall()
+    conn.close()
+
+    products = []
+    for r in rows:
+        imgs = []
+        try:
+            imgs = json.loads(r["images_json"]) if r.get("images_json") else []
+        except Exception:
+            imgs = []
+        products.append({
+            "id": r["id"],
+            "title": r["title"],
+            "category": r.get("category") or "tech",
+            "brand": r.get("brand") or "",
+            "price": int(r.get("price") or 0),
+            "original_price": int(r.get("original_price") or r.get("price") or 0),
+            "discount": r.get("discount") or "",
+            "rating": float(r.get("rating") or 5.0),
+            "sold": int(r.get("sold") or 0),
+            "stock": int(r.get("total_stock") if r.get("total_stock") is not None else (r.get("stock") or 0)),
+            "total_stock": int(r.get("total_stock") if r.get("total_stock") is not None else (r.get("stock") or 0)),
+            "shop_name": r.get("shop_name") or "JML Official Store",
+            "is_flash_sale": bool(r.get("is_flash_sale")),
+            "status": r.get("status") or "approved",
+            "image": imgs[0] if imgs else "",
+            "images": imgs,
+        })
+    return {"products": products, "total": len(products)}
 
 @router.get("/products/pending")
 def get_pending_products():
@@ -801,10 +875,16 @@ def get_admin_metrics():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT COUNT(*) AS total, COALESCE(SUM(numeric_total), 0) AS gmv FROM orders;")
+    cursor.execute("""
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM(CASE WHEN status != 'cancelled' THEN numeric_total ELSE 0 END), 0) AS gmv
+        FROM orders;
+    """)
     order_stat = cursor.fetchone() or {"total": 0, "gmv": 0}
     cursor.execute("SELECT COUNT(*) AS total FROM products;")
     product_stat = cursor.fetchone() or {"total": 0}
+    cursor.execute("SELECT COUNT(*) AS total FROM products WHERE status = 'approved';")
+    approved_stat = cursor.fetchone() or {"total": 0}
     cursor.execute("SELECT COUNT(*) AS total FROM customers;")
     customer_stat = cursor.fetchone() or {"total": 0}
     cursor.execute("SELECT COUNT(*) AS total FROM shops;")
@@ -818,6 +898,7 @@ def get_admin_metrics():
         "total_gmv": total_gmv,
         "total_revenue": round(total_gmv * 0.07),
         "total_products": int(product_stat["total"] or 0),
+        "approved_products": int(approved_stat["total"] or 0),
         "pending_products": int(pending_stat["total"] or 0),
         "total_customers": int(customer_stat["total"] or 0),
         "total_orders": int(order_stat["total"] or 0),
