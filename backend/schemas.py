@@ -10,9 +10,20 @@ class ProductCreate(BaseModel):
     price: int
     original_price: Optional[int] = None
     image: str = "https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=800&q=80"
+    images: Optional[List[str]] = None
+    video_url: Optional[str] = ""
+    video_duration: Optional[float] = None
     shop_name: str = "AB Technology Ltd"
     is_flash_sale: bool = False
     stock: int = 100
+
+
+class MallApplicationCreate(BaseModel):
+    shop_key: str
+    tax_code: Optional[str] = ""
+    business_license: Optional[str] = ""
+    brand_cert: Optional[str] = ""
+    note: Optional[str] = ""
 
 
 class OrderItemCreate(BaseModel):
@@ -111,13 +122,22 @@ class LoginRequest(BaseModel):
     @field_validator("username")
     @classmethod
     def _check_username(cls, v):
-        return _require_text(v, "Tên đăng nhập", max_len=100)
+        raw = v if v is not None else ""
+        if not raw or not raw.strip():
+            raise ValueError("Tên đăng nhập không được để trống!")
+        if len(raw) > 100:
+            raise ValueError("Tên đăng nhập không được vượt quá 100 ký tự!")
+        return raw
 
     @field_validator("password")
     @classmethod
     def _check_password(cls, v):
-        # Không áp độ dài tối thiểu khi đăng nhập (tài khoản cũ có thể có mật khẩu ngắn)
-        return _require_text(v, "Mật khẩu", max_len=128)
+        raw = v if v is not None else ""
+        if not raw or not raw.strip():
+            raise ValueError("Mật khẩu không được để trống!")
+        if len(raw) > 128:
+            raise ValueError("Mật khẩu không được vượt quá 128 ký tự!")
+        return raw
 
 
 class RegisterRequest(BaseModel):

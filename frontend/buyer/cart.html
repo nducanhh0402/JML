@@ -1341,6 +1341,7 @@
             </svg>
             <span>Mã Giảm Giá / Voucher (Áp dụng cùng lúc 2 loại)</span>
           </div>
+          <div id="cartMemberTierBanner" style="display:none; margin-bottom:8px; padding:7px 10px; border-radius:8px; background:linear-gradient(90deg,#fffbeb,#fef3c7); border:1px solid #fde68a; font-size:11.5px; color:#92400e;"></div>
           <div class="voucher-input-group" id="voucherInputGroup">
             <input type="text" id="voucherInput" class="voucher-input" placeholder="Nhập mã Ship hoặc Sản phẩm..."
               maxlength="30" autocomplete="off" />
@@ -1349,12 +1350,12 @@
             </button>
           </div>
           <div style="margin-top:8px; font-size:11px; font-weight:700; color:#0369a1;">Loại 1: Mã giảm phí vận chuyển</div>
-          <div class="voucher-quick-chips" style="margin-top:4px;">
+          <div class="voucher-quick-chips" id="cartShipVoucherChips" style="margin-top:4px;">
             <button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('FREESHIP')">🚚 FREESHIP (-30K ship)</button>
             <button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('SHIP15K')">🚚 SHIP15K (-15K ship)</button>
           </div>
           <div style="margin-top:8px; font-size:11px; font-weight:700; color:#166534;">Loại 2: Mã giảm giá sản phẩm</div>
-          <div class="voucher-quick-chips" style="margin-top:4px;">
+          <div class="voucher-quick-chips" id="cartProdVoucherChips" style="margin-top:4px;">
             <button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('JML50K')">🎟️ JML50K (-50K)</button>
             <button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('GIAM10')">🎟️ GIAM10 (-10%)</button>
             <button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('VIP100K')">🎟️ VIP100K (-100K)</button>
@@ -1458,10 +1459,57 @@
       // Kiểm tra API backend
       await checkApiStatus();
 
-      // Load giỏ hàng + gợi ý sản phẩm
+      // Load giỏ hàng + gợi ý sản phẩm + gói voucher theo hạng thành viên
       await loadCart();
+      await loadMemberTierVouchersForCart();
       loadCartRecommendations();
+
+      // Nếu khách bấm "Dùng ngay" từ trang Hồ sơ cá nhân
+      const preselectCode = localStorage.getItem('PRESELECT_VOUCHER');
+      if (preselectCode) {
+        localStorage.removeItem('PRESELECT_VOUCHER');
+        if (cartItems.length > 0) {
+          quickSelectCartVoucher(preselectCode);
+        }
+      }
     });
+
+    async function loadMemberTierVouchersForCart() {
+      const token = (typeof Auth !== 'undefined' && Auth.getToken()) || localStorage.getItem('JML_ACCESS_TOKEN');
+      if (!apiOnline || !token) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/user/me`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const mem = data.user && data.user.membership;
+        if (!mem) return;
+
+        const banner = document.getElementById('cartMemberTierBanner');
+        if (banner) {
+          banner.style.display = 'block';
+          banner.innerHTML = `<strong>${mem.icon || '👑'} Hạng ${mem.rank}</strong> (Đã mua: <strong>${mem.total_spent_formatted}</strong>) — Đặc quyền voucher hạng của bạn đã sẵn sàng! <a href="../user/profile.html" style="color:#e11d48;font-weight:800;margin-left:4px;">Xem kho voucher →</a>`;
+        }
+
+        const shipChips = [];
+        const prodChips = [];
+        (mem.voucher_packages || []).forEach(pkg => {
+          if (!pkg.unlocked) return;
+          (pkg.vouchers || []).forEach(v => {
+            if (v.type === 'shipping') {
+              shipChips.push(`<button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('${v.code}')">🚚 ${v.code} (${v.label})</button>`);
+            } else {
+              prodChips.push(`<button type="button" class="voucher-chip-btn" onclick="quickSelectCartVoucher('${v.code}')">🎟️ ${v.code} (${v.label})</button>`);
+            }
+          });
+        });
+        const shipEl = document.getElementById('cartShipVoucherChips');
+        const prodEl = document.getElementById('cartProdVoucherChips');
+        if (shipEl && shipChips.length) shipEl.innerHTML = shipChips.join('');
+        if (prodEl && prodChips.length) prodEl.innerHTML = prodChips.join('');
+      } catch (e) {}
+    }
 
     const FALLBACK_RECOMMEND_ITEMS = [
       { id: 1, title: "Tai Nghe Chụp Tai Apple AirPods Max Siêu Chống Ồn ANC", price: 12490000, originalPrice: 14990000, shopName: "SoundMax & Marshall Audio", image: "https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=600&q=80" },
@@ -2020,11 +2068,14 @@
       btn.textContent = '...';
 
       try {
-        // 3. Gọi API backend kiểm tra voucher
+        // 3. Gọi API backend kiểm tra voucher (kèm định danh hạng thành viên nếu đã đăng nhập)
+        const vHeaders = { 'Content-Type': 'application/json' };
+        const vToken = (typeof Auth !== 'undefined' && Auth.getToken()) || localStorage.getItem('JML_ACCESS_TOKEN');
+        if (vToken) vHeaders['Authorization'] = `Bearer ${vToken}`;
         const res = await fetch(`${API_BASE}/api/vouchers/apply`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: code, order_subtotal: subtotal })
+          headers: vHeaders,
+          body: JSON.stringify({ code: code, order_subtotal: subtotal, user_id: currentUser && currentUser.id ? Number(currentUser.id) : undefined })
         });
 
         if (res.ok) {

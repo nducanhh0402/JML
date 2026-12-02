@@ -144,7 +144,73 @@ _DEFAULT_VOUCHERS = {
         "end_date": datetime(2027, 12, 31),
         "is_active": 1,
         "badge": "Vip 100K"
-    }
+    },
+    "SHIP15K": {
+        "id": 5, "code": "SHIP15K", "name": "Giảm 15K Phí Ship (Hạng Đồng+)",
+        "description": "Giảm 15.000 ₫ phí vận chuyển", "discount_type": "shipping",
+        "discount_value": 15000, "max_discount_amount": 15000, "min_order_value": 0,
+        "usage_limit": 1000, "used_count": 0, "start_date": datetime(2026, 1, 1),
+        "end_date": datetime(2027, 12, 31), "is_active": 1, "badge": "Hạng Đồng+"
+    },
+    "BAC80K": {
+        "id": 6, "code": "BAC80K", "name": "Đặc Quyền Hạng Bạc -80K",
+        "description": "Giảm 80.000 ₫ cho đơn từ 300.000 ₫ (Hạng Bạc trở lên)", "discount_type": "fixed",
+        "discount_value": 80000, "max_discount_amount": None, "min_order_value": 300000,
+        "usage_limit": 500, "used_count": 0, "start_date": datetime(2026, 1, 1),
+        "end_date": datetime(2027, 12, 31), "is_active": 1, "badge": "Hạng Bạc+"
+    },
+    "SHIP50K": {
+        "id": 7, "code": "SHIP50K", "name": "Giảm 50K Ship Hỏa Tốc (Hạng Vàng+)",
+        "description": "Giảm 50.000 ₫ phí vận chuyển (Hạng Vàng trở lên)", "discount_type": "shipping",
+        "discount_value": 50000, "max_discount_amount": 50000, "min_order_value": 0,
+        "usage_limit": 500, "used_count": 0, "start_date": datetime(2026, 1, 1),
+        "end_date": datetime(2027, 12, 31), "is_active": 1, "badge": "Hạng Vàng+"
+    },
+    "VANG150K": {
+        "id": 8, "code": "VANG150K", "name": "Đặc Quyền Hạng Vàng -150K",
+        "description": "Giảm 150.000 ₫ cho đơn từ 500.000 ₫ (Hạng Vàng trở lên)", "discount_type": "fixed",
+        "discount_value": 150000, "max_discount_amount": None, "min_order_value": 500000,
+        "usage_limit": 500, "used_count": 0, "start_date": datetime(2026, 1, 1),
+        "end_date": datetime(2027, 12, 31), "is_active": 1, "badge": "Hạng Vàng+"
+    },
+    "VANG15": {
+        "id": 9, "code": "VANG15", "name": "Đặc Quyền Hạng Vàng -15%",
+        "description": "Giảm 15% tối đa 250.000 ₫ cho đơn từ 500.000 ₫ (Hạng Vàng trở lên)", "discount_type": "percent",
+        "discount_value": 15, "max_discount_amount": 250000, "min_order_value": 500000,
+        "usage_limit": 500, "used_count": 0, "start_date": datetime(2026, 1, 1),
+        "end_date": datetime(2027, 12, 31), "is_active": 1, "badge": "Hạng Vàng+"
+    },
+    "SHIPVIP": {
+        "id": 10, "code": "SHIPVIP", "name": "Miễn Ship VIP 60K (Hạng Kim Cương)",
+        "description": "Giảm 60.000 ₫ mọi loại phí vận chuyển (Hạng Kim Cương)", "discount_type": "shipping",
+        "discount_value": 60000, "max_discount_amount": 60000, "min_order_value": 0,
+        "usage_limit": 500, "used_count": 0, "start_date": datetime(2026, 1, 1),
+        "end_date": datetime(2027, 12, 31), "is_active": 1, "badge": "Kim Cương"
+    },
+    "KIMCUONG300K": {
+        "id": 11, "code": "KIMCUONG300K", "name": "Đặc Quyền Kim Cương -300K",
+        "description": "Giảm 300.000 ₫ cho đơn từ 1.000.000 ₫ (Hạng Kim Cương)", "discount_type": "fixed",
+        "discount_value": 300000, "max_discount_amount": None, "min_order_value": 1000000,
+        "usage_limit": 500, "used_count": 0, "start_date": datetime(2026, 1, 1),
+        "end_date": datetime(2027, 12, 31), "is_active": 1, "badge": "Kim Cương"
+    },
+    "KIMCUONG20": {
+        "id": 12, "code": "KIMCUONG20", "name": "Đặc Quyền Kim Cương -20%",
+        "description": "Giảm 20% tối đa 500.000 ₫ cho đơn từ 1.000.000 ₫ (Hạng Kim Cương)", "discount_type": "percent",
+        "discount_value": 20, "max_discount_amount": 500000, "min_order_value": 1000000,
+        "usage_limit": 500, "used_count": 0, "start_date": datetime(2026, 1, 1),
+        "end_date": datetime(2027, 12, 31), "is_active": 1, "badge": "Kim Cương"
+    },
+}
+
+TIER_VOUCHER_REQUIREMENTS = {
+    "BAC80K": ("Bạc", 2_000_000),
+    "SHIP50K": ("Vàng", 10_000_000),
+    "VANG150K": ("Vàng", 10_000_000),
+    "VANG15": ("Vàng", 10_000_000),
+    "SHIPVIP": ("Kim Cương", 30_000_000),
+    "KIMCUONG300K": ("Kim Cương", 30_000_000),
+    "KIMCUONG20": ("Kim Cương", 30_000_000),
 }
 
 
@@ -699,7 +765,7 @@ def toggle_voucher_status(
 # ==============================================================================
 
 @router.post("/apply")
-def apply_voucher(payload: VoucherApplyRequest):
+def apply_voucher(payload: VoucherApplyRequest, authorization: Any = Header(default=None)):
     """
     Áp dụng mã giảm giá vào đơn hàng / giỏ hàng (TF17167).
     Kiểm tra nghiêm ngặt:
@@ -746,6 +812,37 @@ def apply_voucher(payload: VoucherApplyRequest):
 
     # Kiểm tra các điều kiện nghiệp vụ: Hạn dùng, số lượt dùng, min order, active
     _validate_voucher_rules(voucher_data, subtotal=subtotal)
+
+    # Kiểm tra điều kiện Hạng Thành Viên nếu là mã đặc quyền (Bạc / Vàng / Kim Cương)
+    if code in TIER_VOUCHER_REQUIREMENTS:
+        req_tier_name, req_min_spent = TIER_VOUCHER_REQUIREMENTS[code]
+        uid = payload.user_id
+        if not uid and isinstance(authorization, str) and authorization.lower().startswith("bearer "):
+            tok_data = decode_access_token(authorization.split(" ", 1)[1].strip())
+            if tok_data:
+                uid = tok_data.get("user_id") or tok_data.get("sub")
+        user_spent = 0
+        curr_rank = "Đồng"
+        if uid:
+            try:
+                conn_t = get_db_connection()
+                cur_t = conn_t.cursor()
+                cur_t.execute("SELECT phone FROM users WHERE id = ?;", (int(uid),))
+                u_r = cur_t.fetchone()
+                u_phone = u_r["phone"] if u_r else ""
+                from backend.src.modules.user.router import compute_user_membership
+                mem = compute_user_membership(cur_t, int(uid), u_phone, sync_db=False)
+                user_spent = mem["total_spent"]
+                curr_rank = mem["rank"]
+                conn_t.close()
+            except Exception:
+                pass
+        if user_spent < req_min_spent:
+            min_str = f"{req_min_spent:,} ₫".replace(",", ".")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Mã '{code}' chỉ dành cho thành viên Hạng {req_tier_name} trở lên (chi tiêu tích lũy từ {min_str})! Hiện tại bạn đang ở Hạng {curr_rank}.",
+            )
 
     # Tính toán số tiền được giảm
     discount = _calculate_discount(

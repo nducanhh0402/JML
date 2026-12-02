@@ -143,7 +143,7 @@ def _build_product_filters_sql(
     exclusive: Optional[bool] = None,
 ) -> Tuple[str, List[Any]]:
     """Tổng hợp mệnh đề WHERE động theo danh mục, thương hiệu, khoảng giá và từ khóa."""
-    where_clauses = ["p.status = 'approved'"]
+    where_clauses = ["p.status IN ('approved', 'locked')"]
     params: List[Any] = []
 
     categories = _parse_multi_values(category)
@@ -212,6 +212,7 @@ def _serialize_product_row(r: dict) -> dict:
     """Chuyển đổi bản ghi SQL sản phẩm thành JSON chuẩn API."""
     brand_display = r.get("brand_name") or r.get("brand") or "Khác"
     avail_stock = int(r["stock"]) if (r.get("stock") is not None) else int(r.get("total_stock") or 0)
+    status_val = r.get("status") or "approved"
     return {
         "id": r["id"],
         "category": r["category"],
@@ -234,6 +235,9 @@ def _serialize_product_row(r: dict) -> dict:
         "exclusive": r.get("exclusive") or "Bán Chạy",
         "shopName": r.get("shop_name") or "JML Store",
         "isFlashSale": r.get("is_flash_sale", 0),
+        "status": status_val,
+        "isLocked": status_val == "locked",
+        "videoUrl": r.get("video_url") or "",
     }
 
 
@@ -323,7 +327,7 @@ def get_product_filter_facets():
         caps = _get_product_schema_capabilities(cursor)
 
         cursor.execute(
-            "SELECT LOWER(category) AS cat, COUNT(*) AS cnt FROM products WHERE status = 'approved' GROUP BY LOWER(category);"
+            "SELECT LOWER(category) AS cat, COUNT(*) AS cnt FROM products WHERE status IN ('approved', 'locked') GROUP BY LOWER(category);"
         )
         cat_counts = {row["cat"]: int(row["cnt"]) for row in cursor.fetchall() if row.get("cat")}
 
@@ -999,6 +1003,8 @@ def get_product_by_id(product_id: int):
         "stockStatus": inventory["status"],
         "inventory": inventory,
         "status": r.get("status") or "approved",
+        "isLocked": (r.get("status") == "locked"),
+        "videoUrl": r.get("video_url") or "",
         "relatedProducts": [_serialize_product_row(rel) for rel in related_rows],
     })
     return item

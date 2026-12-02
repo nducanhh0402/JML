@@ -336,7 +336,9 @@
           image: (p.images && p.images[0]) ? p.images[0] : "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80",
           shopName: p.shopName || "JML Official Store",
           exclusive: p.exclusive || "Chính Hãng",
-          isFlashSale: Boolean(p.isFlashSale || p.is_flash_sale)
+          isFlashSale: Boolean(p.isFlashSale || p.is_flash_sale),
+          status: p.status || "approved",
+          isLocked: Boolean(p.isLocked || p.status === "locked")
         };
       }
 
@@ -1073,7 +1075,7 @@
           <div class="product-card" onclick="goToDetail(${p.id})">
             <div class="product-img-wrap">
               <img src="${p.image}" alt="${p.title}" class="product-img" loading="lazy" />
-              ${p.discount ? `<span class="discount-tag">${p.discount}</span>` : ""}
+              ${p.isLocked ? `<span class="discount-tag" style="background:#334155;">🔒 Tạm ngưng bán</span>` : (p.discount ? `<span class="discount-tag">${p.discount}</span>` : "")}
               <span class="shop-tag">🏪 ${p.shopName || "JML Mall"}</span>
             </div>
             <div class="product-info">
@@ -1209,6 +1211,12 @@
         const p = filteredProducts.find(item => Number(item.id) === Number(id))
           || allProducts.find(item => Number(item.id) === Number(id));
         if (!p) return;
+
+        if (p.isLocked || p.status === "locked") {
+          showToast("Sản phẩm đang tạm ngưng bán");
+          alert("Sản phẩm đang tạm ngưng bán");
+          return;
+        }
 
         let cart = JSON.parse(localStorage.getItem("JML_CART_ITEMS") || "[]");
         const existing = cart.find(item => Number(item.id) === Number(id) || Number(item.product_id) === Number(id));

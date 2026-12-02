@@ -67,7 +67,7 @@ SELECT * FROM (
     SELECT 'featured' AS section, {PRODUCT_CARD_COLUMNS},
            '' AS image_url, '' AS link_url, '' AS description, 0 AS sort_order, 0 AS product_count
     FROM products
-    WHERE status = 'approved'
+    WHERE status IN ('approved', 'locked')
     ORDER BY rating DESC, sold DESC
     LIMIT ?
 ) AS f
@@ -76,7 +76,7 @@ SELECT * FROM (
     SELECT 'latest' AS section, {PRODUCT_CARD_COLUMNS},
            '' AS image_url, '' AS link_url, '' AS description, 0 AS sort_order, 0 AS product_count
     FROM products
-    WHERE status = 'approved'
+    WHERE status IN ('approved', 'locked')
     ORDER BY id DESC
     LIMIT ?
 ) AS l
@@ -87,7 +87,7 @@ SELECT 'category' AS section,
        '' AS exclusive, '' AS shop_name, 0 AS is_flash_sale, '' AS status,
        '' AS image_url, '' AS link_url, '' AS description, 0 AS sort_order, COUNT(*) AS product_count
 FROM products
-WHERE status = 'approved'
+WHERE status IN ('approved', 'locked')
 GROUP BY category;
 """
 
@@ -116,6 +116,7 @@ def _product_to_dict(r):
         "shopName": r["shop_name"],
         "isFlashSale": bool(r["is_flash_sale"]),
         "status": r["status"],
+        "isLocked": r["status"] == "locked",
     }
 
 
@@ -255,7 +256,7 @@ def get_featured_products(limit: int = Query(default=10, ge=1, le=50)):
         cursor.execute(
             f"""
             SELECT {PRODUCT_CARD_COLUMNS} FROM products
-            WHERE status = 'approved'
+            WHERE status IN ('approved', 'locked')
             ORDER BY rating DESC, sold DESC
             LIMIT ?;
             """,
@@ -286,7 +287,7 @@ def get_latest_products(limit: int = Query(default=10, ge=1, le=50)):
         cursor.execute(
             f"""
             SELECT {PRODUCT_CARD_COLUMNS} FROM products
-            WHERE status = 'approved'
+            WHERE status IN ('approved', 'locked')
             ORDER BY id DESC
             LIMIT ?;
             """,
@@ -318,9 +319,9 @@ def get_homepage_categories():
             """
             SELECT category, COUNT(*) as product_count
             FROM products
-            WHERE status = 'approved'
+            WHERE status IN ('approved', 'locked')
             GROUP BY category
-            ORDER BY product_count DESC;
+            ORDER BY product_count DESC, category ASC;
             """
         )
         rows = cursor.fetchall()

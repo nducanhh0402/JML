@@ -123,8 +123,11 @@ class TestRegisterSchema:
 
 class TestLoginSchema:
     def test_valid(self):
-        m = LoginRequest(username="  admin ", password="123456")
+        m = LoginRequest(username="admin", password="123456")
         assert m.username == "admin"
+        # Không tự cắt khoảng trắng đầu/cuối để bắt buộc đăng nhập khớp chính xác từng ký tự
+        m_space = LoginRequest(username="  admin ", password="123456")
+        assert m_space.username == "  admin "
 
     @pytest.mark.parametrize("username,password", [("", "x"), ("   ", "x"), ("u", ""), ("u", "   ")])
     def test_blank_fields_rejected(self, username, password):
