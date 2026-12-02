@@ -421,7 +421,7 @@
         async function fetchProducts() {
             try {
                 // Try admin endpoint first
-                let res = await fetch(`${API_BASE_URL}/api/admin/products?limit=1000`, { headers: getAdminAuthHeaders() });
+                let res = await fetch(`${API_BASE_URL}/api/admin/products?limit=5000`, { headers: getAdminAuthHeaders() });
                 if (res.ok) {
                     const data = await res.json();
                     ALL_PRODUCTS = data.products || [];

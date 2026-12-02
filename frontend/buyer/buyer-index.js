@@ -745,7 +745,7 @@ function renderLatestProducts(items) {
     return;
   }
 
-  container.innerHTML = LATEST_PRODUCTS.map((product) => {
+  container.innerHTML = LATEST_PRODUCTS.slice(0, 8).map((product) => {
     const mainImg = product.images ? product.images[0] : product.image;
     return `
           <div class="product-card" onclick="openProductDetail(${product.id})">
@@ -1119,8 +1119,8 @@ async function syncCartAfterLogin() {
         product_id: it.product_id,
         cartItemId: it.cart_item_id,
         title: it.title,
-        price: it.price || it.unit_price || it.cart_price,
-        originalPrice: it.price || it.unit_price,
+        price: Number(it.price ?? it.unit_price ?? it.cart_price ?? it.product_price ?? 0),
+        originalPrice: Number(it.original_price ?? it.product_price ?? it.price ?? it.unit_price ?? 0),
         image: it.images_json ? parseCartItemImg(it.images_json) : (it.image || "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=200&q=60"),
         qty: it.quantity,
         shopName: it.shop_name || "JML Store",
@@ -1235,8 +1235,11 @@ function renderFlashSaleProducts() {
           `;
     return;
   }
-  container.innerHTML = FLASH_PRODUCTS.map((product) => {
-    const percentSold = Math.round((product.sold / product.totalStock) * 100);
+  const flashToShow = FLASH_PRODUCTS.slice(0, 8);
+  container.innerHTML = flashToShow.map((product) => {
+    const stockSafe = Math.max(1, Number(product.totalStock) || 100);
+    const soldSafe = Number(product.sold) || 0;
+    const percentSold = Math.min(100, Math.max(5, Math.round((soldSafe / stockSafe) * 100)));
     const mainImg = product.images ? product.images[0] : product.image;
     return `
           <div class="product-card" onclick="openProductDetail(${product.id})">
@@ -1291,6 +1294,7 @@ function renderRecommendProducts(category = "all") {
   }
 
   container.innerHTML = filtered
+    .slice(0, 12)
     .map((product) => {
       const mainImg = product.images ? product.images[0] : product.image;
       return `
@@ -3301,104 +3305,31 @@ async function handleSearch() {
   const rawQuery = (input ? input.value : "").trim();
   const query = rawQuery.toLowerCase();
 
-  // Đảm bảo đang ở view home khi tìm kiếm
-  showHomeView();
-
   if (!query) {
+    showHomeView();
     renderRecommendProducts("all");
     return;
   }
 
-  let matched = RECOMMEND_PRODUCTS.filter(
-    (p) =>
-      p.title.toLowerCase().includes(query) ||
-      p.category.toLowerCase().includes(query),
-  );
-
-  // Gọi API tìm kiếm + lưu từ khóa tìm kiếm gần đây (TF16EF3)
+  // Ghi nhận từ khóa tìm kiếm gần đây qua API /api/products/search (TF16EF3) rồi chuyển sang trang tìm kiếm có bộ lọc & phân trang
   try {
     const qs = new URLSearchParams({
       q: rawQuery,
       page: "1",
-      page_size: "24",
+      page_size: "1",
       session_id: getIndexSearchSessionId(),
     });
-    const res = await fetch(`${API_BASE_URL}/api/products/search?${qs.toString()}`, {
-      headers: getIndexSearchHeaders(false),
-    });
-    if (res.ok) {
-      const apiData = await res.json();
-      if (Array.isArray(apiData.items)) {
-        matched = apiData.items.map((item) => {
-          let imgs = ["https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80"];
-          try {
-            const parsed = JSON.parse(item.images_json || "[]");
-            if (Array.isArray(parsed) && parsed.length) imgs = parsed;
-          } catch (e) {}
-          return {
-            id: item.id,
-            title: item.title,
-            category: item.category || "tech",
-            price: Number(item.price) || 0,
-            originalPrice: Number(item.original_price) || Number(item.price) || 0,
-            rating: Number(item.rating) || 4.9,
-            soldCount: Number(item.sold) || 0,
-            shopName: item.shop_name || "JML Official Store",
-            images: imgs,
-            image: imgs[0],
-          };
-        });
-      }
-      loadIndexRecentSearches();
-    }
+    await Promise.race([
+      fetch(`${API_BASE_URL}/api/products/search?${qs.toString()}`, {
+        headers: getIndexSearchHeaders(false),
+      }),
+      new Promise((resolve) => setTimeout(resolve, 450)),
+    ]);
   } catch (e) {
-    // Fallback sang RECOMMEND_PRODUCTS cục bộ
+    // Bỏ qua lỗi ghi lịch sử tìm kiếm để không cản trở chuyển trang
   }
 
-  const container = document.getElementById("recommendProductsContainer");
-  if (container) {
-    if (matched.length === 0) {
-      container.innerHTML = `
-              <div style="grid-column: 1 / -1; text-align: center; padding: 48px 20px; background: #fff; border-radius: var(--radius-md); border: 1px dashed var(--border);">
-                <div style="font-size: 36px; margin-bottom: 12px;">🔍</div>
-                <h3 style="font-size: 16px; font-weight: 700; color: var(--secondary);">Không tìm thấy sản phẩm phù hợp</h3>
-                <p style="color: var(--text-muted); font-size: 13px; margin-top: 4px;">Thử tìm với từ khóa: "ipad", "tai nghe", "đồng hồ", "ví da", "loa"...</p>
-              </div>
-            `;
-    } else {
-      container.innerHTML = matched
-        .map((product) => {
-          const mainImg = product.images ? product.images[0] : product.image;
-          return `
-              <div class="product-card" onclick="openProductDetail(${product.id})">
-                ${createCarouselMarkup(product)}
-                <div class="product-body">
-                  <h3 class="product-title" title="${product.title}">${product.title}</h3>
-                  <div class="product-meta">
-                    <span class="rating-stars">★ ${product.rating}</span>
-                    <span>• Đã bán ${product.soldCount}</span>
-                  </div>
-                  <div class="price-row">
-                    <span class="current-price">${formatCurrency(product.price)}</span>
-                    <span class="original-price">${formatCurrency(product.originalPrice)}</span>
-                  </div>
-                  <div style="margin-top: auto;">
-                    <button class="btn-add-cart" onclick="event.stopPropagation(); addToCart('${product.title.replace(/'/g, "\\'")}', ${product.price}, '${mainImg}', '${(product.shopName || "").replace(/'/g, "\\'")}')">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-                      Thêm Vào Giỏ
-                    </button>
-                  </div>
-                </div>
-              </div>
-            `;
-        })
-        .join("");
-      attachHoverCarouselListeners(container);
-    }
-  }
-
-  scrollToRecommend();
-  showToast("Tìm kiếm", `Tìm thấy ${matched.length} sản phẩm phù hợp`);
+  window.location.href = `products.html?q=${encodeURIComponent(rawQuery)}`;
 }
 
 function applyQuickSearch(term) {

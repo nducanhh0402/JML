@@ -40,21 +40,27 @@ def get_seller_dashboard(shop_key: str = Query(""), shop_name: str = Query("")):
     actual_name = shop_row["name"]
     actual_key = shop_row["shop_key"]
 
-    # 1. Sản phẩm của Shop
+    # 1. Sản phẩm của Shop (pre-aggregate order_items 1 lần để đồng bộ và nhanh)
+    cursor.execute("""
+        SELECT oi.name AS item_name, COALESCE(SUM(CAST(oi.qty AS UNSIGNED)), 0) AS sold_qty
+        FROM order_items oi
+        JOIN orders o ON oi.order_key = o.order_key
+        WHERE o.status != 'cancelled'
+        GROUP BY oi.name;
+    """)
+    sold_map = {
+        (row.get("item_name") or "").strip().lower(): int(row.get("sold_qty") or 0)
+        for row in cursor.fetchall()
+        if row.get("item_name")
+    }
+
     cursor.execute("SELECT * FROM products WHERE shop_name LIKE ? ORDER BY id DESC;", (f"%{actual_name}%",))
     prod_rows = cursor.fetchall()
     products = []
     for p in prod_rows:
         imgs = json.loads(p["images_json"]) if p["images_json"] else []
-        cursor.execute("""
-            SELECT COALESCE(SUM(CAST(oi.qty AS UNSIGNED)), 0)
-            FROM order_items oi
-            JOIN orders o ON oi.order_key = o.order_key
-            WHERE (oi.name = ? OR oi.name LIKE ?);
-        """, (p["title"], f"%{p['title']}%"))
-        stat_item = cursor.fetchone()
-        actual_sold_qty = int(stat_item[0]) if (stat_item and stat_item[0]) else 0
-        sold_count = max(actual_sold_qty, p["sold"] or 0)
+        actual_sold_qty = sold_map.get((p.get("title") or "").strip().lower(), 0)
+        sold_count = max(actual_sold_qty, int(p.get("sold") or 0))
 
         products.append({
             "id": p["id"],
@@ -94,11 +100,13 @@ def get_seller_dashboard(shop_key: str = Query(""), shop_name: str = Query("")):
         ]
         num_tot = int(o["numeric_total"] or 0)
         net_val = round(num_tot * 0.93)
-        total_gmv += num_tot
-        if o["status"] in ("delivered", "released"):
-            available_balance += net_val
-        else:
-            escrow_balance += net_val
+        ord_status = (o.get("status") or "").lower()
+        if ord_status != "cancelled":
+            total_gmv += num_tot
+            if ord_status in ("delivered", "released"):
+                available_balance += net_val
+            else:
+                escrow_balance += net_val
 
         orders.append({
             "order_key": o["order_key"],
