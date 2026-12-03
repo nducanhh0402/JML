@@ -1386,7 +1386,58 @@
       // =========================================================================
       // INIT
       // =========================================================================
+      const VALID_ORDER_TABS = ["all", "preparing", "shipping", "delivered", "cancelled", "dispute", "escrow"];
+
+      function applyOrderTabDOM(tab) {
+        state.currentTab = tab;
+        state.searchQuery = "";
+        const searchInput = document.getElementById("searchInput");
+        if (searchInput) searchInput.value = "";
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.tab === tab);
+        });
+      }
+
+      function closeDetailModalDOM() {
+        document.getElementById("detailModal")?.classList.remove("active");
+        state.openDetailKey = null;
+      }
+
+      function closeCancelModalDOM() {
+        document.getElementById("cancelModal")?.classList.remove("active");
+        state.cancelTargetKey = null;
+      }
+
+      window.addEventListener("popstate", (event) => {
+        const st = event.state;
+        if (st && st.ordersPage) {
+          if (st.tab && VALID_ORDER_TABS.includes(st.tab) && st.tab !== state.currentTab) {
+            applyOrderTabDOM(st.tab);
+            fetchOrders(true);
+          }
+          if (st.modal === "cancel" && st.orderKey) {
+            openCancelModal(st.orderKey, true);
+          } else if (st.modal === "detail" && st.orderKey) {
+            closeCancelModalDOM();
+            if (state.openDetailKey !== st.orderKey) {
+              openDetailModal(st.orderKey, true);
+            }
+          } else {
+            closeCancelModalDOM();
+            closeDetailModalDOM();
+          }
+        } else {
+          closeCancelModalDOM();
+          closeDetailModalDOM();
+        }
+      });
+
       document.addEventListener("DOMContentLoaded", () => {
+        const hashTab = window.location.hash ? window.location.hash.replace("#", "") : "";
+        if (VALID_ORDER_TABS.includes(hashTab)) {
+          state.currentTab = hashTab;
+        }
+        history.replaceState({ ordersPage: true, tab: state.currentTab, modal: null, orderKey: null }, "", `#${state.currentTab}`);
         updateTopAuthLink();
         initPage();
       });
@@ -1525,14 +1576,19 @@
         insertBeforeContent(container, "filterTabs");
       }
 
-      function switchTab(tab) {
-        state.currentTab = tab;
-        state.searchQuery = "";
-        const searchInput = document.getElementById("searchInput");
-        if (searchInput) searchInput.value = "";
-        document.querySelectorAll(".tab-btn").forEach(b => {
-          b.classList.toggle("active", b.dataset.tab === tab);
-        });
+      function switchTab(tab, pushHistory = true) {
+        const changed = tab !== state.currentTab;
+        const hadModal = Boolean(state.openDetailKey || state.cancelTargetKey);
+        closeCancelModalDOM();
+        closeDetailModalDOM();
+        applyOrderTabDOM(tab);
+        if (pushHistory && (changed || hadModal)) {
+          history.pushState(
+            { ordersPage: true, tab, modal: null, orderKey: null },
+            "",
+            `#${tab}`
+          );
+        }
         fetchOrders(true);
       }
 
@@ -1788,10 +1844,17 @@
       // =========================================================================
       // DETAIL MODAL
       // =========================================================================
-      async function openDetailModal(orderKey) {
+      async function openDetailModal(orderKey, fromHistory = false) {
         state.openDetailKey = orderKey;
         const modal = document.getElementById("detailModal");
         modal.classList.add("active");
+        if (!fromHistory && !(history.state && history.state.ordersPage && history.state.modal === "detail" && history.state.orderKey === orderKey)) {
+          history.pushState(
+            { ordersPage: true, tab: state.currentTab, modal: "detail", orderKey },
+            "",
+            `#${state.currentTab}`
+          );
+        }
         document.getElementById("modalOrderId").textContent = `Chi Tiết Đơn #${orderKey}`;
         document.getElementById("modalBody").innerHTML = `
           <div style="text-align:center;padding:40px 0;">
@@ -2020,47 +2083,60 @@
         footer.innerHTML = footerHTML;
       }
 
-      function closeDetailModal() {
-        document.getElementById("detailModal").classList.remove("active");
-        state.openDetailKey = null;
+      function closeDetailModal(fromHistory = false) {
+        closeDetailModalDOM();
+        if (!fromHistory && history.state && history.state.ordersPage && history.state.modal === "detail") {
+          history.back();
+        }
       }
 
       // =========================================================================
       // CANCEL ORDER
       // =========================================================================
-      async function openCancelModal(orderKey) {
+      async function openCancelModal(orderKey, fromHistory = false) {
         // Kiểm tra trạng thái mới nhất từ server trước khi cho mở hộp thoại hủy
-        try {
-          const token = Auth.getToken();
-          const user = Auth.getUser();
-          const headers = { "Content-Type": "application/json" };
-          if (token) headers["Authorization"] = `Bearer ${token}`;
-          if (user && user.id) headers["X-User-Id"] = String(user.id);
-          const res = await fetch(`${API_BASE}/api/user/orders/${orderKey}`, {
-            headers,
-            signal: AbortSignal.timeout(5000),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const liveStatus = (data.order && data.order.status ? String(data.order.status) : "").toLowerCase();
-            if (liveStatus && liveStatus !== "preparing") {
-              const msg = liveStatus === "shipping"
-                ? "⚠️ Đơn hàng đã chuyển sang trạng thái Đang vận chuyển, bạn không được phép hủy!"
-                : "⚠️ Đơn hàng hiện không còn ở trạng thái có thể hủy!";
-              showToast(msg, "error");
-              closeDetailModal();
-              await fetchOrders(false);
-              return;
+        if (!fromHistory) {
+          try {
+            const token = Auth.getToken();
+            const user = Auth.getUser();
+            const headers = { "Content-Type": "application/json" };
+            if (token) headers["Authorization"] = `Bearer ${token}`;
+            if (user && user.id) headers["X-User-Id"] = String(user.id);
+            const res = await fetch(`${API_BASE}/api/user/orders/${orderKey}`, {
+              headers,
+              signal: AbortSignal.timeout(5000),
+            });
+            if (res.ok) {
+              const data = await res.json();
+              const liveStatus = (data.order && data.order.status ? String(data.order.status) : "").toLowerCase();
+              if (liveStatus && liveStatus !== "preparing") {
+                const msg = liveStatus === "shipping"
+                  ? "⚠️ Đơn hàng đã chuyển sang trạng thái Đang vận chuyển, bạn không được phép hủy!"
+                  : "⚠️ Đơn hàng hiện không còn ở trạng thái có thể hủy!";
+                showToast(msg, "error");
+                closeDetailModal();
+                await fetchOrders(false);
+                return;
+              }
             }
-          }
-        } catch (e) {}
+          } catch (e) {}
+        }
 
         state.cancelTargetKey = orderKey;
         document.getElementById("cancelModal").classList.add("active");
+        if (!fromHistory && !(history.state && history.state.ordersPage && history.state.modal === "cancel" && history.state.orderKey === orderKey)) {
+          history.pushState(
+            { ordersPage: true, tab: state.currentTab, modal: "cancel", orderKey },
+            "",
+            `#${state.currentTab}`
+          );
+        }
       }
-      function closeCancelModal() {
-        document.getElementById("cancelModal").classList.remove("active");
-        state.cancelTargetKey = null;
+      function closeCancelModal(fromHistory = false) {
+        closeCancelModalDOM();
+        if (!fromHistory && history.state && history.state.ordersPage && history.state.modal === "cancel") {
+          history.back();
+        }
       }
 
       async function confirmCancel() {
@@ -2068,8 +2144,14 @@
         const reason = document.getElementById("cancelReasonSelect").value;
         if (!orderKey) return;
 
-        closeCancelModal();
-        closeDetailModal();
+        const stepsToPop = (history.state && history.state.ordersPage && history.state.modal === "cancel")
+          ? (state.openDetailKey ? 2 : 1)
+          : 0;
+        closeCancelModalDOM();
+        closeDetailModalDOM();
+        if (stepsToPop > 0) {
+          history.go(-stepsToPop);
+        }
 
         const token = Auth.getToken();
         const user = Auth.getUser();

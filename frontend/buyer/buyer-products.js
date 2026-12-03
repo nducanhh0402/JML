@@ -402,7 +402,10 @@
 
         const qs = urlParams.toString();
         const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-        window.history.replaceState(null, "", newUrl);
+        const currentUrl = `${window.location.pathname}${window.location.search}`;
+        if (newUrl !== currentUrl) {
+          window.history.pushState({ productsFilter: true }, "", newUrl);
+        }
       }
 
       function hydrateStateFromUrl() {
