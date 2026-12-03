@@ -1,11 +1,68 @@
+import base64
 import json
+import os
 import random
+import re
+import uuid
 from datetime import datetime
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Request
+from pydantic import BaseModel
 from backend.src.config.database import get_db_connection
 from backend.schemas import ProductCreate, ShopUpdateRequest, OrderStatusUpdate, MallApplicationCreate
 
 router = APIRouter(tags=["Seller"])
+
+
+class SellerMediaUpload(BaseModel):
+    filename: str = "media.jpg"
+    data_url: str
+
+
+@router.post("/api/seller/upload-media")
+def upload_seller_media(payload: SellerMediaUpload, request: Request):
+    """Lưu file ảnh hoặc video sản phẩm do Chủ Shop chọn từ máy tính vào thư mục uploads/products/ và trả về URL tĩnh."""
+    raw = (payload.data_url or "").strip()
+    match = re.match(r"^data:([a-zA-Z0-9/+.-]+);base64,(.+)$", raw, re.DOTALL)
+    if not match:
+        raise HTTPException(status_code=400, detail="Định dạng tệp tải lên không hợp lệ!")
+
+    mime_type, b64_data = match.group(1).lower(), match.group(2)
+    allowed_exts = {
+        "image/jpeg": ".jpg",
+        "image/jpg": ".jpg",
+        "image/png": ".png",
+        "image/webp": ".webp",
+        "image/gif": ".gif",
+        "video/mp4": ".mp4",
+        "video/webm": ".webm",
+        "video/quicktime": ".mov",
+    }
+    ext = allowed_exts.get(mime_type)
+    if not ext:
+        _, orig_ext = os.path.splitext(payload.filename or "")
+        ext = orig_ext.lower() if orig_ext.lower() in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".webm", ".mov") else ".jpg"
+
+    try:
+        file_bytes = base64.b64decode(b64_data)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Không thể giải mã dữ liệu tệp tải lên!")
+
+    if len(file_bytes) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Dung lượng tệp vượt quá giới hạn 25MB!")
+
+    upload_dir = os.path.join("uploads", "products")
+    os.makedirs(upload_dir, exist_ok=True)
+    safe_name = f"{uuid.uuid4().hex}{ext}"
+    file_path = os.path.join(upload_dir, safe_name)
+    with open(file_path, "wb") as f:
+        f.write(file_bytes)
+
+    base_url = str(request.base_url).rstrip("/")
+    return {
+        "url": f"{base_url}/uploads/products/{safe_name}",
+        "filename": safe_name,
+        "mime_type": mime_type,
+    }
 
 
 def _format_vnd(val: int) -> str:

@@ -456,23 +456,39 @@ tailwind.config = {
                     </div>
                 </div>
 
-                <!-- Bắt buộc tối thiểu 5 ảnh sản phẩm -->
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <div class="flex items-center justify-between gap-2">
+                <!-- Bắt buộc tối thiểu 5 ảnh sản phẩm (Chọn từ máy tính hoặc dán link URL) -->
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <label class="font-bold text-slate-800">Hình ảnh sản phẩm (Bắt buộc từ 5 ảnh trở lên) *</label>
                         <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="document.getElementById('spImageFiles').click()" class="px-2.5 py-1 rounded bg-orange-600 text-white hover:bg-orange-700 font-bold text-[11px] shadow-sm">📁 Chọn ảnh từ máy</button>
                             <button type="button" onclick="fillSampleFiveImages()" class="px-2 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-[11px]">⚡ Mẫu 5 ảnh</button>
-                            <button type="button" onclick="addProductImageInput()" class="px-2 py-1 rounded bg-orange-100 text-orange-700 hover:bg-orange-200 font-semibold text-[11px]">+ Thêm ảnh</button>
+                            <button type="button" onclick="addProductImageInput()" class="px-2 py-1 rounded bg-orange-100 text-orange-700 hover:bg-orange-200 font-semibold text-[11px]">+ Thêm ô URL</button>
                         </div>
                     </div>
-                    <div id="spImagesList" class="space-y-1.5">
-                        <input type="url" required placeholder="Ảnh 1 (Chính diện) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
-                        <input type="url" required placeholder="Ảnh 2 (Góc nghiêng) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
-                        <input type="url" required placeholder="Ảnh 3 (Cận cảnh) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
-                        <input type="url" required placeholder="Ảnh 4 (Thực tế) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
-                        <input type="url" required placeholder="Ảnh 5 (Chi tiết hộp) *" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+
+                    <!-- Vùng chọn nhiều ảnh từ thiết bị -->
+                    <input id="spImageFiles" type="file" accept="image/*" multiple onchange="handleSellerImageFilesSelect(this)" class="hidden">
+                    <div onclick="document.getElementById('spImageFiles').click()" class="border-2 border-dashed border-orange-300 hover:border-orange-500 bg-white rounded-xl p-3 text-center cursor-pointer transition-colors">
+                        <div class="text-xs font-bold text-orange-600">📷 Bấm vào đây để chọn nhiều ảnh từ máy tính (JPG, PNG, WEBP)</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Có thể giữ Ctrl / Shift để chọn cùng lúc từ 5 ảnh trở lên, hoặc dán link URL bên dưới</div>
                     </div>
-                    <p id="spImagesCountHint" class="text-[11px] text-slate-500">Cần nhập đủ ít nhất 5 link ảnh hợp lệ để đăng sản phẩm.</p>
+
+                    <!-- Lưới ảnh xem trước đã tải lên -->
+                    <div id="spImagesPreviewGrid" class="hidden grid grid-cols-5 gap-2"></div>
+
+                    <!-- Hoặc nhập link ảnh URL -->
+                    <details class="text-[11px] text-slate-600">
+                        <summary class="cursor-pointer font-semibold text-slate-700 hover:text-orange-600 select-none">Hoặc nhập link ảnh URL thủ công (tùy chọn)</summary>
+                        <div id="spImagesList" class="space-y-1.5 mt-2">
+                            <input type="url" oninput="updateSelectedImagesCountHint()" placeholder="Ảnh 1 (Chính diện)" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                            <input type="url" oninput="updateSelectedImagesCountHint()" placeholder="Ảnh 2 (Góc nghiêng)" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                            <input type="url" oninput="updateSelectedImagesCountHint()" placeholder="Ảnh 3 (Cận cảnh)" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                            <input type="url" oninput="updateSelectedImagesCountHint()" placeholder="Ảnh 4 (Thực tế)" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                            <input type="url" oninput="updateSelectedImagesCountHint()" placeholder="Ảnh 5 (Chi tiết hộp)" class="sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                        </div>
+                    </details>
+                    <p id="spImagesCountHint" class="text-[11px] font-semibold text-amber-700">Đã chọn: 0/5 ảnh (cần tối thiểu 5 ảnh để đăng sản phẩm).</p>
                 </div>
 
                 <!-- Video giới thiệu sản phẩm 30 giây (Bắt buộc đối với Shop Mall) -->
@@ -1005,9 +1021,15 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
             }
         }
 
+        let selectedUploadedImages = [];
+
         function openAddProductModal() {
             selectedSellerVideoDuration = null;
             selectedSellerVideoDataUrl = '';
+            selectedUploadedImages = [];
+            renderSelectedImagesPreview();
+            const fileInp = document.getElementById('spImageFiles');
+            if (fileInp) fileInp.value = '';
             const errBox = document.getElementById('spAddProductError');
             if (errBox) errBox.classList.add('hidden');
             const isMall = String(currentShopData?.badge || '').toUpperCase().includes('MALL');
@@ -1018,7 +1040,8 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                     ? '🎬 Video giới thiệu sản phẩm 30 giây (BẮT BUỘC đối với JML Mall) *'
                     : '🎬 Video giới thiệu sản phẩm tối đa 30 giây (Tùy chọn, bắt buộc khi lên JML Mall)';
             }
-            if (vInput) vInput.required = isMall;
+            if (vInput) vInput.required = false;
+            updateSelectedImagesCountHint();
             document.getElementById('sellerAddProductModal').classList.remove('hidden');
         }
 
@@ -1026,13 +1049,101 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
             document.getElementById('sellerAddProductModal').classList.add('hidden');
         }
 
+        function getAllSelectedProductImages() {
+            const urlImages = Array.from(document.querySelectorAll('#spImagesList .sp-image-input'))
+                .map(el => el.value.trim())
+                .filter(Boolean);
+            return [...selectedUploadedImages, ...urlImages];
+        }
+
+        function updateSelectedImagesCountHint() {
+            const hint = document.getElementById('spImagesCountHint');
+            if (!hint) return;
+            const total = getAllSelectedProductImages().length;
+            if (total >= 5) {
+                hint.className = 'text-[11px] font-bold text-emerald-700';
+                hint.textContent = `✓ Đã có ${total} ảnh (đạt yêu cầu tối thiểu 5 ảnh).`;
+            } else {
+                hint.className = 'text-[11px] font-semibold text-amber-700';
+                hint.textContent = `Đã chọn: ${total}/5 ảnh (cần thêm ít nhất ${5 - total} ảnh nữa).`;
+            }
+        }
+
+        function renderSelectedImagesPreview() {
+            const grid = document.getElementById('spImagesPreviewGrid');
+            if (!grid) return;
+            if (selectedUploadedImages.length === 0) {
+                grid.classList.add('hidden');
+                grid.innerHTML = '';
+            } else {
+                grid.classList.remove('hidden');
+                grid.innerHTML = selectedUploadedImages.map((url, idx) => `
+                    <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-white aspect-square">
+                        <img src="${url}" alt="Ảnh ${idx + 1}" class="w-full h-full object-cover">
+                        <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-bold">Ảnh ${idx + 1}</span>
+                        <button type="button" onclick="removeUploadedProductImage(${idx})" title="Xóa ảnh" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center opacity-90 hover:opacity-100">✕</button>
+                    </div>
+                `).join('');
+            }
+            updateSelectedImagesCountHint();
+        }
+
+        function removeUploadedProductImage(index) {
+            selectedUploadedImages.splice(index, 1);
+            renderSelectedImagesPreview();
+        }
+
+        function readFileAsDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('Không thể đọc tệp ' + file.name));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function uploadSellerMediaFile(file) {
+            const dataUrl = await readFileAsDataUrl(file);
+            const res = await fetch(`${API_BASE_URL}/api/seller/upload-media`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename: file.name, data_url: dataUrl })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Tải tệp thất bại!');
+            return data.url;
+        }
+
+        async function handleSellerImageFilesSelect(fileInput) {
+            const files = Array.from(fileInput.files || []);
+            if (!files.length) return;
+            const hint = document.getElementById('spImagesCountHint');
+            if (hint) {
+                hint.className = 'text-[11px] font-semibold text-blue-700';
+                hint.textContent = `⏳ Đang tải lên ${files.length} ảnh từ máy...`;
+            }
+            for (const file of files) {
+                try {
+                    const url = await uploadSellerMediaFile(file);
+                    selectedUploadedImages.push(url);
+                } catch (err) {
+                    alert(`❌ Lỗi tải ảnh "${file.name}": ${err.message}`);
+                }
+            }
+            fileInput.value = '';
+            renderSelectedImagesPreview();
+        }
+
         function addProductImageInput() {
             const list = document.getElementById('spImagesList');
             if (!list) return;
+            const details = list.closest('details');
+            if (details) details.open = true;
             const idx = list.querySelectorAll('.sp-image-input').length + 1;
             const inp = document.createElement('input');
             inp.type = 'url';
             inp.placeholder = `Ảnh ${idx} (Bổ sung)`;
+            inp.oninput = updateSelectedImagesCountHint;
             inp.className = 'sp-image-input w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-orange-500';
             list.appendChild(inp);
         }
@@ -1045,10 +1156,8 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                 'https://images.unsplash.com/photo-1484704849700-f032a568e944?auto=format&fit=crop&w=800&q=80',
                 'https://images.unsplash.com/photo-1524678606370-a47ad25cb82a?auto=format&fit=crop&w=800&q=80'
             ];
-            const inputs = document.querySelectorAll('#spImagesList .sp-image-input');
-            inputs.forEach((inp, i) => {
-                if (samples[i]) inp.value = samples[i];
-            });
+            selectedUploadedImages = [...samples];
+            renderSelectedImagesPreview();
         }
 
         function fillSampleMallVideo() {
@@ -1066,7 +1175,7 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
             const videoEl = document.createElement('video');
             videoEl.preload = 'metadata';
             const objUrl = URL.createObjectURL(file);
-            videoEl.onloadedmetadata = () => {
+            videoEl.onloadedmetadata = async () => {
                 URL.revokeObjectURL(objUrl);
                 const dur = Number(videoEl.duration || 0);
                 selectedSellerVideoDuration = dur;
@@ -1075,10 +1184,18 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
                     fileInput.value = '';
                     selectedSellerVideoDataUrl = '';
                 } else {
-                    if (hint) hint.textContent = `✓ Video hợp lệ (${dur.toFixed(1)} giây ≤ 30 giây): ${file.name}`;
-                    selectedSellerVideoDataUrl = `video://${encodeURIComponent(file.name)}`;
-                    const vUrl = document.getElementById('spVideoUrl');
-                    if (vUrl && !vUrl.value.trim()) vUrl.value = 'https://www.w3schools.com/html/mov_bbb.mp4';
+                    if (hint) hint.textContent = `⏳ Đang tải video (${dur.toFixed(1)} giây) lên máy chủ...`;
+                    try {
+                        const uploadedUrl = await uploadSellerMediaFile(file);
+                        selectedSellerVideoDataUrl = uploadedUrl;
+                        const vUrl = document.getElementById('spVideoUrl');
+                        if (vUrl) vUrl.value = uploadedUrl;
+                        if (hint) hint.textContent = `✓ Đã tải video hợp lệ (${dur.toFixed(1)} giây ≤ 30 giây): ${file.name}`;
+                    } catch (err) {
+                        if (hint) hint.textContent = `❌ Lỗi tải video: ${err.message}`;
+                        fileInput.value = '';
+                        selectedSellerVideoDataUrl = '';
+                    }
                 }
             };
             videoEl.src = objUrl;
@@ -1099,9 +1216,7 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
 
             const shopName = currentShopData?.name || currentSellerUser?.shop_name || 'JML Official Store';
             const isMall = String(currentShopData?.badge || '').toUpperCase().includes('MALL');
-            const images = Array.from(document.querySelectorAll('#spImagesList .sp-image-input'))
-                .map(el => el.value.trim())
-                .filter(Boolean);
+            const images = getAllSelectedProductImages();
 
             if (images.length < 5) {
                 showErr(`Sản phẩm mới bắt buộc phải có từ 5 ảnh trở lên! (Hiện có ${images.length} ảnh)`);
