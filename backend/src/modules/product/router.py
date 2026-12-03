@@ -1,6 +1,7 @@
 import json
 import math
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 from fastapi import APIRouter, HTTPException, Query, Request
 from backend.schemas import RecentSearchCreate
@@ -241,6 +242,62 @@ def _serialize_product_row(r: dict) -> dict:
     }
 
 
+_WORD_CHAR_CLASS = r"[a-z0-9\u00C0-\u024F\u1E00-\u1EFF]"
+
+
+def _strip_vi_accents(text: str) -> str:
+    """Chuyển chuỗi tiếng Việt sang không dấu viết thường (đ -> d)."""
+    normalized = unicodedata.normalize("NFD", (text or "").lower().replace("đ", "d"))
+    return "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
+
+
+def _row_matches_keyword(row: Dict[str, Any], keyword: str) -> bool:
+    """
+    Lọc từ khóa chính xác tiếng Việt (khắc phục MySQL ai_ci làm 'áo' khớp với 'bảo', 'giao', 'cao'):
+    - Từ khóa CÓ DẤU (vd: 'áo', 'đồng hồ'): so khớp đúng dấu tiếng Việt (không phân biệt hoa/thường).
+    - Từ khóa KHÔNG DẤU (vd: 'ao', 'dong ho'): so khớp không dấu nhưng giữ ranh giới từ cho từ ngắn (<=3 ký tự).
+    - Từ khóa ngắn (<=3 ký tự): chỉ khớp nguyên từ trong tiêu đề / thương hiệu (tránh dính câu mô tả 'Bảo hành', 'Giao hàng').
+    """
+    kw_nfc = unicodedata.normalize("NFC", (keyword or "").strip().lower())
+    if not kw_nfc:
+        return True
+
+    kw_ascii = _strip_vi_accents(kw_nfc)
+    has_accents = kw_ascii != kw_nfc
+    is_short = len(kw_nfc) <= 3
+
+    title_brand_raw = f"{row.get('title') or ''} {row.get('brand_name') or ''} {row.get('brand') or ''}"
+    desc_raw = row.get("description") or ""
+    haystack_raw = title_brand_raw if is_short else f"{title_brand_raw} {desc_raw}"
+
+    if has_accents:
+        haystack = unicodedata.normalize("NFC", haystack_raw.lower())
+        target = kw_nfc
+    else:
+        haystack = _strip_vi_accents(haystack_raw)
+        target = kw_ascii
+
+    if is_short:
+        pattern = rf"(?<!{_WORD_CHAR_CLASS}){re.escape(target)}(?!{_WORD_CHAR_CLASS})"
+        return re.search(pattern, haystack) is not None
+
+    if target in haystack:
+        return True
+
+    # Hỗ trợ cụm nhiều từ xuất hiện ở các vị trí khác nhau trong tiêu đề/mô tả
+    tokens = [t for t in target.split() if t]
+    if len(tokens) > 1:
+        for tok in tokens:
+            if len(tok) <= 3:
+                pat = rf"(?<!{_WORD_CHAR_CLASS}){re.escape(tok)}(?!{_WORD_CHAR_CLASS})"
+                if re.search(pat, haystack) is None:
+                    return False
+            elif tok not in haystack:
+                return False
+        return True
+    return False
+
+
 def _execute_paginated_query(
     category: Optional[str],
     category_id: Optional[int],
@@ -280,14 +337,20 @@ def _execute_paginated_query(
             exclusive=exclusive,
         )
 
-        cursor.execute(count_sql + where_sql, tuple(params))
-        total = int(cursor.fetchone()["total"])
-        total_pages = math.ceil(total / page_size) if total > 0 else 0
-
         order_by_sql = SORT_ORDER_SQL[sort_key]
-        data_sql = f"{select_sql}{where_sql} ORDER BY {order_by_sql} LIMIT ? OFFSET ?;"
-        cursor.execute(data_sql, tuple(params + [page_size, offset]))
-        rows = cursor.fetchall()
+        if not is_empty_kw:
+            cursor.execute(f"{select_sql}{where_sql} ORDER BY {order_by_sql};", tuple(params))
+            all_rows = [r for r in cursor.fetchall() if _row_matches_keyword(r, normalized_kw)]
+            total = len(all_rows)
+            total_pages = math.ceil(total / page_size) if total > 0 else 0
+            rows = all_rows[offset:offset + page_size]
+        else:
+            cursor.execute(count_sql + where_sql, tuple(params))
+            total = int(cursor.fetchone()["total"])
+            total_pages = math.ceil(total / page_size) if total > 0 else 0
+            data_sql = f"{select_sql}{where_sql} ORDER BY {order_by_sql} LIMIT ? OFFSET ?;"
+            cursor.execute(data_sql, tuple(params + [page_size, offset]))
+            rows = cursor.fetchall()
 
         return {
             "items": [_serialize_product_row(r) for r in rows],
@@ -781,19 +844,27 @@ def get_all_products(
             keyword=None if is_empty else normalized_kw,
         )
 
-        cursor.execute(count_sql + where_sql, tuple(params))
-        total = int(cursor.fetchone()["total"])
-
         order_by_sql = SORT_ORDER_SQL[sort_key]
-        if page is not None:
-            offset = (page - 1) * page_size
-            query = f"{select_sql}{where_sql} ORDER BY {order_by_sql} LIMIT ? OFFSET ?;"
-            cursor.execute(query, tuple(params + [page_size, offset]))
+        if not is_empty:
+            cursor.execute(f"{select_sql}{where_sql} ORDER BY {order_by_sql};", tuple(params))
+            all_rows = [r for r in cursor.fetchall() if _row_matches_keyword(r, normalized_kw)]
+            total = len(all_rows)
+            if page is not None:
+                offset = (page - 1) * page_size
+                rows = all_rows[offset:offset + page_size]
+            else:
+                rows = all_rows
         else:
-            query = f"{select_sql}{where_sql} ORDER BY {order_by_sql};"
-            cursor.execute(query, tuple(params))
-
-        rows = cursor.fetchall()
+            cursor.execute(count_sql + where_sql, tuple(params))
+            total = int(cursor.fetchone()["total"])
+            if page is not None:
+                offset = (page - 1) * page_size
+                query = f"{select_sql}{where_sql} ORDER BY {order_by_sql} LIMIT ? OFFSET ?;"
+                cursor.execute(query, tuple(params + [page_size, offset]))
+            else:
+                query = f"{select_sql}{where_sql} ORDER BY {order_by_sql};"
+                cursor.execute(query, tuple(params))
+            rows = cursor.fetchall()
         items = [_serialize_product_row(r) for r in rows]
         flash_products = [item for item, r in zip(items, rows) if r["is_flash_sale"] == 1]
         recommend_products = [item for item, r in zip(items, rows) if r["is_flash_sale"] != 1]

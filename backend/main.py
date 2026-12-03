@@ -80,6 +80,10 @@ app.include_router(address_alias_router)
 if os.path.exists("frontend"):
     app.mount("/frontend", StaticFiles(directory="frontend"), name="frontend")
 
+# Mount thư mục uploads cho ảnh/video sản phẩm tải lên từ Seller Center
+os.makedirs("uploads/products", exist_ok=True)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
 @app.get("/api/health", tags=["System"])
 def health_check():
     return {
